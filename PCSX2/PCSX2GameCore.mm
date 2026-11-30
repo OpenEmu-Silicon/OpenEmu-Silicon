@@ -29,6 +29,7 @@
 // save states or disc swap (item 6); those methods are present but empty so the
 // host does not trip over them.
 
+#include <atomic>
 #import "PCSX2GameCore.h"
 
 // The engine's headers use the name BOOL too. Rename Objective-C's for their duration.
@@ -83,6 +84,7 @@ static uint32_t pcsx2_rc_read_memory(uint32_t address, uint8_t *buffer, uint32_t
 	uint32_t *_videoBuffer;
 	BOOL _ownsVideoBuffer;  // NO once OpenEmu hands us its own buffer
 	BOOL _engineStarted;
+	std::shared_ptr<std::atomic<uint64_t>> _framesRun;  // shared with the frame callback, which may outlive this object if the engine hangs on shutdown
 	id<MTLDevice> _outputDevice;
 	id<MTLTexture> _outputTextures[2];  // the engine draws into one while OpenEmu shows the other
 	NSArray<NSURL *> *_discURLs;        // the discs of an .m3u playlist; one entry for a single disc
@@ -216,7 +218,12 @@ static uint32_t pcsx2_rc_read_memory(uint32_t address, uint8_t *buffer, uint32_t
 	// The CPU thread has no autorelease pool of its own, so drain the objects each check makes
 	// (event notifications, unlock payloads) every frame instead of keeping them until the game closes.
 	__weak OERetroAchievementsBridge *raBridge = _raBridge;
-	OEHost::SetFrameCallback([raBridge]() {
+	// Count the engine's frames too: a saved state must not be loaded until the machine has
+	// run (and drawn) for a moment. See loadStateFromFileAtURL.
+	auto framesRun = std::make_shared<std::atomic<uint64_t>>(0);
+	_framesRun = framesRun;
+	OEHost::SetFrameCallback([raBridge, framesRun]() {
+		framesRun->fetch_add(1, std::memory_order_relaxed);
 		@autoreleasepool {
 			[raBridge doFrame];
 		}
@@ -658,6 +665,12 @@ static NSError *SaveStateError(NSString *message, NSURL *url)
 	if (!_engineStarted) {
 		block(NO, SaveStateError(@"The PlayStation 2 is not running.", fileURL));
 		return;
+	}
+	// A state loaded in the first second of boot, before the picture path has shown a single
+	// frame, leaves the screen black for good (the game runs, nothing is shown). Let the machine
+	// run about four seconds (240 frames) first, up to 15 s.
+	for (int waited = 0; waited < 300 && _engineStarted && (!_framesRun || _framesRun->load(std::memory_order_relaxed) < 240); waited++) {
+		usleep(50 * 1000);
 	}
 
 	struct Result {
