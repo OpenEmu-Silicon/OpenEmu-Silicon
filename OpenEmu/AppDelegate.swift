@@ -1583,7 +1583,10 @@ extension AppDelegate: NSMenuDelegate {
             return false
         }
 
-        if OEDeviceManager.shared.hasEventMonitor {
+        // Any other monitor (Preferences > Controls while a button is set) takes the controller away from the game.
+        // Big picture's own monitor does not while it is only standing by behind a running game.
+        let standbyMonitors = MainActor.assumeIsolated { BigPictureWindowController.created?.standbyMonitorCount ?? 0 }
+        if OEDeviceManager.shared.globalEventMonitorCount > standbyMonitors {
             return false
         }
 
@@ -1616,7 +1619,12 @@ extension AppDelegate: NSMenuDelegate {
             guard games.count > 0 else { return }
             
             if let game = games.first {
-                game.handleEvents = self.shouldHandleControllerEvents
+                let handles = self.shouldHandleControllerEvents
+                if game.handleEvents != handles {
+                    os_log(.default, log: .default, "Game controller input is now %{public}@ (monitors: %d)",
+                           handles ? "on" : "off", Int(OEDeviceManager.shared.globalEventMonitorCount))
+                }
+                game.handleEvents = handles
                 game.handleKeyboardEvents = self.shouldHandleKeyboardEvents
             }
             

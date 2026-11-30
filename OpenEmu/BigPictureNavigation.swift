@@ -23,6 +23,7 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import Cocoa
+import os.log
 import OpenEmuSystem
 
 /// One vocabulary for moving around the big-picture UI. Controller, keyboard
@@ -64,6 +65,9 @@ final class BigPictureInput {
     /// Called whenever the set of connected controllers may have changed.
     var onControllersChanged: (() -> Void)?
 
+    /// True while the controller monitor is installed.
+    var isRunning: Bool { monitor != nil }
+
     // Pause chord: Start and Select held together for a moment, or Start held on its own a little longer, in case a
     // controller names its Select button something this does not recognise. Either one acts like the Home button.
     private var startDown = false
@@ -73,6 +77,7 @@ final class BigPictureInput {
     private let startOnlyHold: TimeInterval = 2.0
 
     private var monitor: Any?
+    private var gameEventsLogged = 0
     private var deviceObservers = [NSObjectProtocol]()
 
     // Hold-to-repeat state. Several inputs can hold a direction at once (d-pad
@@ -87,6 +92,7 @@ final class BigPictureInput {
 
     func start() {
         guard monitor == nil else { return }
+        gameEventsLogged = 0
 
         monitor = OEDeviceManager.shared.addGlobalEventMonitorHandler { [weak self] handler, event in
             // Keyboards arrive here too; the window handles keyboard input itself.
@@ -134,6 +140,14 @@ final class BigPictureInput {
     private func handle(handler: OEDeviceHandler, event: OEHIDEvent) -> Bool {
         let controller = handler.controllerDescription?.name ?? "Controller"
         trackPauseChord(handler: handler, event: event, controller: controller)
+
+        // While a game runs this monitor stands by. Leave a short trace of what a controller sends then, so a
+        // controller whose Start or Select is not recognised can be told from one whose events never arrive.
+        if event.type == .button, !isActive(), gameEventsLogged < 40 {
+            gameEventsLogged += 1
+            os_log(.default, log: .default, "Big picture: controller button during a game: controller=%{public}@ control=%{public}@ state=%d",
+                   controller, controlName(handler: handler, event: event) ?? "?", Int(event.state.rawValue))
+        }
 
         // The Guide button must work while a game has focus; everything else
         // only counts while the menu is the active window.
