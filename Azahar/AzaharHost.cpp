@@ -309,10 +309,14 @@ void ApplyOpenEmuSettings() {
     Settings::values.async_presentation = false;
     Settings::values.use_vsync = false;
     // Compiled shaders are kept on disk (in the user directory), so a game stutters the first time an
-    // effect appears and not again. Asynchronous compilation stays off: it skips drawing until a
-    // shader is ready, which shows as a black picture at the start of a game.
+    // effect appears and not again. Each new graphics pipeline costs about 0.3 to 0.6 s of Metal
+    // compile time on an Apple Silicon Mac. With asynchronous compilation off, the game waits for
+    // every one, which makes a first launch (a game with no shader cache yet) lag for many seconds
+    // before it starts and stall mid-game. With it on, draws whose pipeline is still being built are
+    // skipped and the game keeps running; the pipelines are built on background threads, so a few
+    // frames may miss some geometry the first time an effect appears.
     Settings::values.use_disk_shader_cache = true;
-    Settings::values.async_shader_compilation = false;
+    Settings::values.async_shader_compilation = true;
     Settings::values.filter_mode = false;
 
     Settings::values.audio_emulation = Settings::AudioEmulation::HLE;
