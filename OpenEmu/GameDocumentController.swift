@@ -133,8 +133,12 @@ class GameDocumentController: NSDocumentController {
 
         addDocument(document)
 
-        document.setUpGame { success, error in
+        // Starting a game can take a long time and its window only appears at the end. Say so on screen, so it does not
+        // look as if the click did nothing and get started a second time.
+        let loadingHUD = displayDocument ? MainActor.assumeIsolated { GameLoadingHUD.begin(gameTitle: document.rom?.game?.displayName ?? "") } : nil
 
+        document.setUpGame { success, error in
+            MainActor.assumeIsolated { loadingHUD?.end() }
 
             
             if success {
