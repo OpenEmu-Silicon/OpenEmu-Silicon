@@ -11,7 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/PCSX2.oecoreplugin.zip"
         sparkle:version="0.1.0.0"
         sparkle:shortVersionString="0.1.0.0"
-        length="12534037"
+        length="12534629"
         type="application/octet-stream" />
     </item>
   </channel>
