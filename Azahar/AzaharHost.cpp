@@ -31,6 +31,7 @@
 #include <fstream>
 #include <atomic>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <tuple>
@@ -42,6 +43,7 @@
 #include "common/file_util.h"
 #include "common/logging/backend.h"
 #include "common/logging/filter.h"
+#include "common/logging/log.h"
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/frontend/applets/default_applets.h"
@@ -331,6 +333,29 @@ void ApplyOpenEmuSettings() {
     profile.analogs[Settings::NativeAnalog::CStick] = "axis:1,engine:openemu";
 }
 
+
+// MoltenVK reads a game's saved driver pipeline cache whole when a game starts, and builds every shader in
+// it before the game can begin. That takes about 4 seconds per megabyte on an 8 GB Mac that is swapping
+// (a 2.4 MB cache held the game back for 10.7 s), and the file only grows: it is rewritten with everything
+// built in each session. Past this size the cache costs more at start-up than it saves, so the game starts
+// with an empty one and the file is written fresh when the game closes. Small caches are kept.
+constexpr std::uintmax_t kMaxDriverCacheBytes = 1024 * 1024;
+
+void DropOversizedDriverCache(u64 programId) {
+    const std::string prefix = fmt::format("{:016X}-", programId);
+    const std::string dir = FileUtil::GetUserPath(FileUtil::UserPath::ShaderDir) + "vulkan/pipeline/";
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (name.rfind(prefix, 0) != 0 || entry.path().extension() != ".bin") continue;
+        const std::uintmax_t size = entry.file_size(ec);
+        if (ec || size <= kMaxDriverCacheBytes) continue;
+        LOG_INFO(Render_Vulkan, "Skipping the {} KiB driver pipeline cache {} (over {} KiB)",
+                 size / 1024, name, kMaxDriverCacheBytes / 1024);
+        std::filesystem::remove(entry.path(), ec);
+    }
+}
+
 } // namespace
 
 namespace AudioCore {
@@ -422,6 +447,7 @@ bool Load(const std::string &path, std::string *error) {
     u64 programId{};
     system.GetAppLoader().ReadProgramId(programId);
     system.GPU().ApplyPerProgramSettings(programId);
+    DropOversizedDriverCache(programId);
     // Sets up the pipeline cache the renderer draws through. Every Azahar frontend calls this,
     // even with the disk cache turned off; without it the first programmable shader crashes.
     system.GPU().Renderer().Rasterizer()->LoadDefaultDiskResources(false, nullptr);
