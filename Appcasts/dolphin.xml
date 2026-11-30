@@ -4,7 +4,17 @@
   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>Dolphin</title>
-                <item>
+                    <item>
+      <title>Dolphin 5.0.16211.3</title>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Dolphin.oecoreplugin.zip"
+        sparkle:version="5.0.16211.3"
+        sparkle:shortVersionString="5.0.16211.3"
+        length="15780011"
+        type="application/octet-stream" />
+    </item>
+<item>
       <title>Dolphin 5.0.16211.2</title>
       <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
       <enclosure

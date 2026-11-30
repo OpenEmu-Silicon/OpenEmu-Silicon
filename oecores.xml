@@ -108,6 +108,39 @@
     </systems>
   </core>
 
+  <!-- ARM64 native FinalBurn Neo arcade core. -->
+  <core
+    id="org.openemu.FBNeo"
+    name="FBNeo"
+    appcastURL="https://raw.githubusercontent.com/OpenEmu-Silicon/OpenEmu-Silicon/main/Appcasts/fbneo.xml">
+    <description>Arcade emulator (FinalBurn Neo)</description>
+    <systems>
+      <system id="openemu.system.arcade">Arcade</system>
+    </systems>
+  </core>
+
+  <!-- ARM64 native Nintendo 3DS core (Azahar). -->
+  <core
+    id="org.openemu.Azahar"
+    name="Azahar"
+    appcastURL="https://raw.githubusercontent.com/OpenEmu-Silicon/OpenEmu-Silicon/main/Appcasts/azahar.xml">
+    <description>Nintendo 3DS emulator</description>
+    <systems>
+      <system id="openemu.system.3ds">Nintendo 3DS</system>
+    </systems>
+  </core>
+
+  <!-- ARM64 native PlayStation 2 core (ARMSX2/PCSX2), experimental. -->
+  <core
+    id="org.openemu.PCSX2"
+    name="PCSX2"
+    appcastURL="https://raw.githubusercontent.com/OpenEmu-Silicon/OpenEmu-Silicon/main/Appcasts/pcsx2.xml">
+    <description>PlayStation 2 emulator (experimental)</description>
+    <systems>
+      <system id="openemu.system.ps2">PlayStation 2</system>
+    </systems>
+  </core>
+
 
   <!-- ═══════════════════════════════════════════════════════════════════ -->
   <!-- ARM64 native — appcast hosted in this repo, assets on cores-v1.1.0 -->
