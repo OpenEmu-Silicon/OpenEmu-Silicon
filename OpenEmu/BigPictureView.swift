@@ -1022,6 +1022,10 @@ final class BigPictureWindowController: NSWindowController, NSWindowDelegate {
 
     static let shared = BigPictureWindowController()
 
+    /// The window controller once it has been created, without creating it. Lets the rest of the app ask about big
+    /// picture without building its window when the mode has never been opened.
+    private(set) static weak var created: BigPictureWindowController?
+
     private let model = BigPictureModel()
     private let input = BigPictureInput()
     private let gestures = BigPictureSystemGestures()
@@ -1049,6 +1053,7 @@ final class BigPictureWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.fullScreenPrimary]
         super.init(window: window)
+        Self.created = self
 
         window.delegate = self
         window.contentView = BigPictureHostingView(rootView: BigPictureView(model: model))
@@ -1076,6 +1081,11 @@ final class BigPictureWindowController: NSWindowController, NSWindowDelegate {
     }
 
     var isShown: Bool { window?.isVisible ?? false }
+
+    /// 1 while big picture's controller monitor is installed but not in use (a game or another window has the
+    /// focus), otherwise 0. The monitor then lets every event through except Home, so a running game must still
+    /// get its controller input; the app counts this monitor out when it decides whether the game handles controllers.
+    var standbyMonitorCount: Int { input.isRunning && !interactive ? 1 : 0 }
 
     func toggle() {
         isShown ? hide() : show()

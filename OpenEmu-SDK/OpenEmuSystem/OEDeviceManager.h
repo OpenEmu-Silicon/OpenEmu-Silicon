@@ -85,6 +85,9 @@ extern NSString *const OEDeviceManagerDeviceHandlerUserInfoKey;
 
 @property (readonly, nonatomic) BOOL hasEventMonitor;
 
+/*! How many global event monitors are installed (Preferences > Controls while a button is being set, Big Picture). */
+@property (readonly, nonatomic) NSUInteger globalEventMonitorCount;
+
 - (id)addGlobalEventMonitorHandler:(BOOL(^)(OEDeviceHandler *handler, OEHIDEvent *event))handler;
 - (id)addEventMonitorForDeviceHandler:(OEDeviceHandler *)device handler:(void(^)(OEDeviceHandler *handler, OEHIDEvent *event))handler;
 - (id)addUnhandledEventMonitorHandler:(void(^)(OEDeviceHandler *handler, OEHIDEvent *event))handler;

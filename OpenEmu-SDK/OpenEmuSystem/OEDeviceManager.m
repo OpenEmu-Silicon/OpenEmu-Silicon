@@ -333,6 +333,11 @@ static const void * kOEBluetoothDevicePairSyncStyleKey = &kOEBluetoothDevicePair
     return _globalEventListeners.count > 0;
 }
 
+- (NSUInteger)globalEventMonitorCount
+{
+    return _globalEventListeners.count;
+}
+
 - (id)addGlobalEventMonitorHandler:(BOOL(^)(OEDeviceHandler *handler, OEHIDEvent *event))handler;
 {
     _OEDeviceManagerEventMonitor *monitor = [_OEDeviceManagerEventMonitor monitorWithGlobalMonitorHandler:handler];
