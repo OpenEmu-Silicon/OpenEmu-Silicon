@@ -5,7 +5,59 @@
     <link>https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases</link>
     <description>Most recent changes with links to updates.</description>
     <language>en</language>
-                                                                    <item>
+                                                                        <item>
+      <title>OpenEmu-Silicon 1.5.0</title>
+      <description>
+        <![CDATA[
+        <h2>OpenEmu-Silicon 1.5.0</h2>
+        <h3>What's New in 1.5.0</h3>
+        <ul>
+        <li><strong>Nintendo 3DS.</strong> New native 3DS core built on Azahar. Five screen layouts, 1x to 6x resolution, touch on the bottom screen, save states and in-game saves. 3DS games can take up to a minute to start the first time, so OpenEmu now shows a "Getting your game ready" card while one loads. No stereo 3D, camera or microphone yet.</li>
+        <li><strong>PlayStation 2.</strong> New native PS2 core (ARMSX2/PCSX2). You supply your own BIOS. RetroAchievements work in softcore mode. Experimental.</li>
+        <li><strong>Big Picture mode.</strong> A full-screen, controller-friendly way to browse the library and start games. Open it from the Window menu or with Control-Command-B. Games started from it get the controller, and Start+Select (Options+Create on PlayStation pads) brings you back.</li>
+        <li><strong>Artwork that is never lost.</strong> Covers, posters, backdrops and logos live in a durable store. Choose Artwork and Import Artwork from Folder are in the right-click menu, and a new Artwork tab in Preferences holds the SteamGridDB and ScreenScraper settings. Artwork can be backed up to your backup folder.</li>
+        <li><strong>FinalBurn Neo</strong> is available as an Arcade core, and MAME is updated to 0.289. MAME stays the default.</li>
+        <li><strong>More disc image formats.</strong> CHD for nine disc systems, CSO and ZSO for PS2, WIA and GCZ for GameCube and Wii, and multi-disc .m3u for Dreamcast.</li>
+        <li><strong>RetroAchievements on more systems:</strong> PlayStation 2, Dreamcast, GameCube, Wii, Intellivision, Atari Jaguar, ColecoVision and FinalBurn Neo arcade. These run in softcore mode only for now. You can also hide the on-screen trackers in softcore mode.</li>
+        <li><strong>Controller rumble</strong> on PlayStation 2 games, with a switch in Preferences > Gameplay.</li>
+        <li><strong>Default volume slider</strong> in Preferences > Gameplay.</li>
+        <li><strong>Wiimote orientation (Upright or Sideways)</strong> in Controls preferences, and 1x to 6x internal resolution for GameCube and Wii.</li>
+        <li><strong>Controllers stay on the first players.</strong> When one disconnects, the rest move down once the game closes. Players you set by hand stay put. Input from a controller OpenEmu does not recognise is now ignored in Controls.</li>
+        <li><strong>Cloud Sync is more careful.</strong> Old saves are kept in a .versions folder, you are asked which save to keep if two Macs changed one, and save states, PSP and Wii save folders and Mednafen memory cards are backed up per game.</li>
+        </ul>
+        <h3>Bug Fixes</h3>
+        <ul>
+        <li>Full screen now sits below the camera notch on MacBooks, and Nintendo DS no longer clips the picture there.</li>
+        <li>Audio no longer hangs or crackles when the Mac's output device runs at 44.1 kHz, and closing a game stops audio fully.</li>
+        <li>PS2: Resume from an autosave no longer shows a black screen. A PlayStation BIOS or other .bin is no longer picked by mistake, the real error shows when a game will not load, and the game window closes even if the engine stalls on shutdown. Player 2 works.</li>
+        <li>Dolphin no longer hangs when you change resolution.</li>
+        <li>FinalBurn Neo finds the disk image next to the game zip (for example Killer Instinct).</li>
+        <li>Customizing the toolbar no longer crashes, and the app no longer freezes when cover art is requested.</li>
+        <li>PlayStation GameShark cheats decode correctly. DualShock 4 over Bluetooth works on macOS 27, and DualSense Bluetooth input decodes correctly.</li>
+        <li>Quitting OpenEmu backs up changed saves first, and "Still Syncing" stops repeating after three tries.</li>
+        </ul>
+        <h3>Removed</h3>
+        <ul>
+        <li><strong>Google Drive sign-in for save sync is gone.</strong> Use Cloud Sync with a folder (iCloud Drive, Dropbox, an external drive or any local path).</li>
+        </ul>
+        <h3>Known issues</h3>
+        <ul>
+        <li>Big Picture, 3DS and PS2 are experimental.</li>
+        <li>Some Game Boy Advance and Nintendo DS audio and freeze reports are still open.</li>
+        </ul>
+        ]]>
+      </description>
+      <pubDate>Tue, 01 Dec 2026 15:35:18 +0000</pubDate>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/v1.5.0/OpenEmu-Silicon.dmg"
+        sparkle:version="24"
+        sparkle:shortVersionString="1.5.0"
+        sparkle:edSignature="b09HyaoKC9c5hXfW5mnzQowxVILwY5T1a171L2dmhbdU1+XBxLjFpfVX4g4zwTJPairjQOwvxCFQ758zVpGwCA=="
+        length="51917161"
+        type="application/octet-stream"/>
+    </item>
+<item>
       <title>OpenEmu-Silicon 1.4.0</title>
       <description>
         <![CDATA[
