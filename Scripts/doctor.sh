@@ -26,6 +26,10 @@ holders=$(harness_placeholder_credentials "$PWD" | tr '\n' ' ')
 if [ -z "$holders" ]; then ok "credential files hold real values"
 else warn "placeholders in:$holders  (a debug build cannot sign in to those services; copy the real files from the worktree that has them)"; fi
 
+# 1c. The secrets home, where new worktrees get the real files from.
+if [ -f "$(harness_secrets_home)/ScreenScraperDevCredentials.swift" ] && [ -f "$(harness_secrets_home)/CheatWorksSecrets.swift" ]; then ok "secrets home has both credential files ($(harness_secrets_home))"
+else warn "no real credential files in $(harness_secrets_home)  (fix: run Scripts/save-secrets.sh from a checkout that has them)"; fi
+
 # 2. Signing certificate.
 NAME="${OE_DEBUG_SIGN_IDENTITY:-OpenEmu Debug}"
 N=$(harness_sign_hashes "$NAME" | wc -l | tr -d ' ')

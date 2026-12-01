@@ -61,8 +61,9 @@ echo "sign_update: $SIGN_UPDATE"
 # The gitignored credential files are copied from templates in CI and in new worktrees. A release built with the
 # placeholders compiles and runs, but ScreenScraper and CheatWorks refuse every request.
 source "$SCRIPT_DIR/lib/harness.sh"
+harness_ensure_stubs "$REPO_ROOT"   # fills placeholder files from the secrets home, if it has the real ones
 PLACEHOLDERS="$(cd "$REPO_ROOT" && harness_placeholder_credentials "$REPO_ROOT" | tr '\n' ' ')"
-[ -z "$PLACEHOLDERS" ] || die "OpenEmu/*.swift still holds placeholders for: $PLACEHOLDERS. A release built now could not sign in to those services. Copy the real files into OpenEmu/ first."
+[ -z "$PLACEHOLDERS" ] || die "OpenEmu/*.swift still holds placeholders for: $PLACEHOLDERS. A release built now could not sign in to those services. Put the real files in $(harness_secrets_home) (Scripts/save-secrets.sh), or copy them into OpenEmu/, then run again."
 
 # ── Preflight checks ─────────────────────────────────────────────────────────
 step "Preflight checks"

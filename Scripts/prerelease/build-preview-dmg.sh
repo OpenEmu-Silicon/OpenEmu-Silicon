@@ -57,8 +57,9 @@ deep_sign() {
 # Credentials must be real. A build made with the template placeholders compiles and runs, but ScreenScraper
 # and CheatWorks refuse every request, so the new artwork providers would look broken to testers.
 source "$REPO_ROOT/Scripts/lib/harness.sh"
+harness_ensure_stubs "$REPO_ROOT"   # fills placeholder files from the secrets home, if it has the real ones
 PLACEHOLDERS="$(cd "$REPO_ROOT" && harness_placeholder_credentials "$REPO_ROOT" | tr '\n' ' ')"
-[ -z "$PLACEHOLDERS" ] || die "OpenEmu/*.swift still holds placeholders for: $PLACEHOLDERS. Copy the real credential files into OpenEmu/ first."
+[ -z "$PLACEHOLDERS" ] || die "OpenEmu/*.swift still holds placeholders for: $PLACEHOLDERS. Put the real files in $(harness_secrets_home) (Scripts/save-secrets.sh), or copy them into OpenEmu/, then run again."
 
 # Detect signing identity
 SIGN_ID=""

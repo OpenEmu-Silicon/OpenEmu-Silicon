@@ -64,9 +64,17 @@ Read the whole output and note any new warnings even on a passing build.
 
 To launch the debug app, use `./Scripts/launch-debug.sh` instead of `open <path>`. It picks the build that matches your current branch and refuses to launch a stale one.
 
-### Credentials stubs (first build only)
+### Credentials (first build only)
 
-Generate the gitignored local files from their templates:
+The app needs real ScreenScraper and CheatWorks credentials. They live in two gitignored files, `OpenEmu/ScreenScraperDevCredentials.swift` and `OpenEmu/CheatWorksSecrets.swift`, and the repo ships fake templates for them.
+
+The real files live in one folder outside every checkout, `~/.openemu-secrets` (or `$OE_SECRETS_HOME`). `check.sh`, `playtest.sh`, `bigpicture-look.sh` and `release.sh` fill the files from it, replacing a template copy. Set it up once, from a checkout that has the real files:
+
+```bash
+./Scripts/save-secrets.sh
+```
+
+Never overwrite a real credential file with its template. A warning about placeholders means the secrets home is empty. `doctor.sh` checks it, and `release.sh` stops if either file still holds placeholders. Contributors without real credentials can still build with the templates:
 
 ```bash
 cp OpenEmu/ScreenScraperDevCredentials.template.swift OpenEmu/ScreenScraperDevCredentials.swift
