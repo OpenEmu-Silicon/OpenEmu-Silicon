@@ -55,9 +55,11 @@ It runs on macOS 12.0 (Monterey) and later, and has been tested on macOS Sequoia
 **Homebrew:**
 
 ```bash
-brew tap OpenEmu-Silicon/OpenEmu-Silicon https://github.com/OpenEmu-Silicon/OpenEmu-Silicon
+brew tap OpenEmu-Silicon/openemu-silicon
 brew install --cask openemu-silicon
 ```
+
+The tap is a small separate repository, [homebrew-openemu-silicon](https://github.com/OpenEmu-Silicon/homebrew-openemu-silicon), so Homebrew no longer clones this whole source tree. If you tapped the old way, run `brew untap openemu-silicon/openemu-silicon` and tap again with the command above.
 
 Requires an Apple Silicon Mac (M1, M2, M3, M4) running macOS 12.0 or later. Coming from the original OpenEmu? Read [Migrating from OpenEmu](https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/wiki/Migrating-from-OpenEmu) first.
 
