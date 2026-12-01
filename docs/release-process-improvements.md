@@ -42,6 +42,18 @@ Written after the 1.5.0 release, which took far longer than it should have. Each
 - **Problem.** Parallel sessions all needed computer use, and coordinating them cost time.
 - **Change.** The release runs in one session. Other sessions only do code fixes during release prep.
 
+## 11. CI checks: what matters for a release, and what only costs time
+- **Problem.** The release PR changes only `appcast.xml`, the Homebrew cask and the version number, yet it waited over an hour for "Build (arm64)" and the unit tests to get a macOS runner. Those checks recompile an app that was already archived, notarized and tested. Merging the cores PR also started a full build of `main`, and stale runs from merged PRs stayed queued ahead of the ones we needed. The appcast lint failed on the cores PR only because its release was still a draft.
+- **What actually matters for a release PR:**
+  - the appcast lint (the top entry matches its published asset, the Sparkle signature is present, and the build number is the next one);
+  - the DMG check the agent does itself (version and build, notarized, no placeholder credentials);
+  - that the release the appcast points at is **published** and its files download.
+- **Change.**
+  - Make the order publish first, merge second: publish the cores release, then merge the cores PR; publish the app release, then merge the release PR. Merging first would offer an update whose download fails.
+  - Run the heavy build and unit-test jobs only when app or core source changes. A PR that touches only `appcast.xml`, `Appcasts/` or `Casks/` should need only the lint and the credentials-and-sources checks. A required check that is skipped must count as passing, so such a PR is not blocked.
+  - Cancel queued runs of merged or stale branches at the start of a release, and avoid opening unrelated PRs until the release is merged.
+  - An admin merge over unfinished checks is acceptable for the release PR only when the diff is just those three files, the DMG is verified and the release is published. The agent asks the maintainer first and says so in the PR.
+
 ## Already done in the 1.5.0 cycle
 - Real credentials live in one folder, `~/.openemu-secrets`, filled into worktrees and checked by `release.sh` (the secrets-folder PR).
 - The Sparkle signing key is available on the release Mac.

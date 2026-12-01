@@ -95,13 +95,21 @@ Do not test the DMG for the maintainer unless they ask. They test the file from 
 
 ## Step 7: Hand off
 
-Tell the maintainer, in plain language: where the drafts are, what is in them, anything unverified, and the order:
+Tell the maintainer, in plain language: where the drafts are, what is in them, anything unverified, and the order. **Publish first, merge second.** The appcast entries point at the published release files, so merging an appcast PR before its release is public offers an update that fails to download, and the appcast lint fails.
 
-1. Test the DMG from the draft release.
-2. Publish the cores draft (if any), then merge the cores PR.
-3. Merge the release PR (this makes the Sparkle update live), then publish the app release.
+1. The maintainer tests the DMG from the draft release.
+2. The maintainer publishes the cores draft (if any). Then merge the cores PR.
+3. The maintainer publishes the app release. Then merge the release PR; that is the moment the Sparkle update goes live.
 
-When the maintainer says each step is done, do the merges they ask for, in that order, after the required checks pass, then close the issues the release fixed and sweep for any left open.
+When the maintainer says a step is done, check that the release is public and its files download (`curl -sIL` returns 200), then do the merge.
+
+## Which CI checks matter for a release PR
+
+The release PR and the cores PR change only appcasts, the cask and the version. Do not wait on the heavy build and unit-test jobs for them: they recompile an app that is already archived, notarized and tested, and they can sit in the macOS runner queue for over an hour. What matters: the appcast lint passes (after the release is published), the Sparkle signature is present, the build number is the next one, and the DMG checks in Step 6 passed. If only the heavy jobs are unfinished, ask the maintainer whether to merge as admin (`gh pr merge N --merge --admin`); say in the PR why. Never bypass a failing appcast lint.
+
+To keep the queue short: at the start, cancel queued runs of merged or stale branches (`gh run cancel`), avoid unrelated PRs until the release is merged, and expect a full build of `main` after each merge.
+
+After the merges: switch the main checkout back to `main`, close the issues the release fixed, and sweep for any left open.
 
 ## Common failures
 
@@ -111,4 +119,5 @@ When the maintainer says each step is done, do the merges they ask for, in that 
 | Sentry upload: 403 | token lacks `project:write` | new token with `project:write`, `project:releases`, `org:read`, plus org and project in `~/.sentryclirc` |
 | `CFBundleVersion mismatch` | plist not bumped to the next appcast build | set the build number to highest `sparkle:version` plus 1 |
 | `must run from main` | wrong branch | switch to `main` |
-| Core updater 404 | cores PR merged before the release was published | publish the cores release first |
+| Core updater 404, or appcast lint fails | appcast PR merged or checked while its release was still a draft | publish the release first, then merge or rerun the lint |
+| Release PR waits over an hour on Build | macOS runners backed up | see "Which CI checks matter"; cancel stale queued runs; admin merge only with the maintainer's yes |
