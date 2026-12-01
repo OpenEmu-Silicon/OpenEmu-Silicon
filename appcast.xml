@@ -10,8 +10,7 @@
       <description>
         <![CDATA[
         <h2>OpenEmu-Silicon 1.5.0</h2>
-        <p>**Join the OpenEmu-Silicon community on Discord.** It is the best place to get help, follow development, try early builds, and talk to the people working on the project: https://discord.gg/HvWfVkMUK</p>
-        <p>OpenEmu-Silicon 1.5.0 adds two new systems, a full-screen way to browse and play, and a lot more achievements and disc support. Many of these changes came from contributors, who are credited below.</p>
+        <p>OpenEmu-Silicon 1.5.0 adds two new systems, a Big Picture Mode for a controller-first experience, and a lot more achievements and disc support. Many of these changes came from contributors, who are credited below.</p>
         <h3>Nintendo 3DS</h3>
         <p>A new native 3DS core built on Azahar. It has five screen layouts, 1x to 6x resolution, touch on the bottom screen, save states and in-game saves. The first start of a 3DS game can take up to a minute while the graphics are prepared, so OpenEmu now shows a "Getting your game ready" card while it loads. There is no stereo 3D, camera or microphone yet. (thanks @Kinestrata for the 3DS system plugin and the audio, graphics and stability work, #830, #867, #865)</p>
         <h3>PlayStation 2</h3>
@@ -20,7 +19,7 @@
         <p>A full-screen, controller-friendly way to browse your library and start games. Open it from the Window menu or with Control-Command-B. Games started from it get the controller, and Start+Select (Options+Create on PlayStation pads) brings you back.</p>
         <h3>Artwork that is never lost</h3>
         <p>Covers, posters, backdrops and logos now live in a durable store. Choose Artwork and Import Artwork from Folder are in the right-click menu, and a new Artwork tab in Preferences holds the SteamGridDB and ScreenScraper settings. Artwork can be backed up to your backup folder.</p>
-        <h3>More disc image formats</h3>
+        <h3>CHD is now supported</h3>
         <p>CHD now works for nine disc systems, along with CSO and ZSO for PS2, WIA and GCZ for GameCube and Wii, and multi-disc .m3u playlists for Dreamcast. RetroAchievements recognise them the same as the original dumps. (thanks @leocck, #859, #778)</p>
         <h3>RetroAchievements on more systems</h3>
         <p>Achievements now work on PlayStation 2, Dreamcast, GameCube, Wii, Intellivision, Atari Jaguar, ColecoVision and FinalBurn Neo arcade, with cheats on these systems too. These run in softcore mode only for now. You can also hide the on-screen trackers in softcore mode. (thanks @leocck, #768, #855)</p>
@@ -48,17 +47,15 @@
         <li>Quitting OpenEmu backs up changed saves first. (thanks @skhaz, #766, #765)</li>
         <li>"Still Syncing" stops repeating after three tries.</li>
         </ul>
-        <h3>Removed</h3>
-        <ul>
-        <li><strong>Google Drive sign-in for save sync is gone.</strong> Use Cloud Sync with a folder (iCloud Drive, Dropbox, an external drive or any local path).</li>
-        </ul>
         <h3>Known Issues</h3>
         <ul>
         <li>Big Picture, 3DS and PS2 are experimental.</li>
         <li>Some Game Boy Advance and Nintendo DS audio and freeze reports are still open.</li>
         </ul>
         <h3>Thank you</h3>
-        <p>This release includes work from @leocck, @Kinestrata, @skhaz, @RusselProuse34, @PSiAU and @BigBossWHD, and bug reports from @iSkippy, @LISMSDXMT, @KriTaeCotus, @GravityUnown and @CamberwelK. Thank you.</p>
+        <p>This release includes work from @leocck, @Kinestrata, @skhaz, @RusselProuse34, @PSiAU and @BigBossWHD, and bug reports from @iSkippy, @LISMSDXMT, @KriTaeCotus, @GravityUnown and @CamberwelK. Thank you 🙏</p>
+        <p>UI sounds for Big Picture mode were hand-crafted by Brian Kage: https://briankage.com/</p>
+        <p>**Join the OpenEmu-Silicon community on Discord.** It is the best place to get help, follow development, try early builds, and talk to the people working on the project: https://discord.gg/HvWfVkMUK</p>
         ]]>
       </description>
       <pubDate>Tue, 01 Dec 2026 15:35:18 +0000</pubDate>
