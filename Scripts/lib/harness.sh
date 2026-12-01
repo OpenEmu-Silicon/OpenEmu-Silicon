@@ -9,23 +9,29 @@ harness_build_dir() { echo "${OE_BUILD_DIR:-${OE_PLAYTEST_BUILD:-$HOME/Builds/op
 harness_placeholder_marker() {
   case "$1" in
     ScreenScraperDevCredentials) echo "YOUR_DEV_ID" ;;
-    CheatWorksSecrets) echo "placeholderClientAccessToken" ;;
+    CheatWorksSecrets) echo "= placeholderClientAccessToken" ;;
   esac
 }
 
-# Prints the name of each checked credential file that is missing or still holds the placeholders.
+# Prints the name of each credential file that is missing or still holds the placeholders.
 harness_placeholder_credentials() {
   local root="$1" f marker
-  for f in ScreenScraperDevCredentials; do
+  for f in ScreenScraperDevCredentials CheatWorksSecrets; do
     marker=$(harness_placeholder_marker "$f")
     if [ ! -f "$root/OpenEmu/$f.swift" ] || grep -q "$marker" "$root/OpenEmu/$f.swift"; then echo "$f"; fi
   done
 }
 
-# The first other worktree of this repository that holds a real (non-placeholder) copy of a credential file.
+# The one folder, outside every checkout, that holds the real credential files. Every worktree is filled from it, so a
+# real copy survives deleting any worktree. Set it up once with Scripts/save-secrets.sh.
+harness_secrets_home() { echo "${OE_SECRETS_HOME:-$HOME/.openemu-secrets}"; }
+
+# A real (non-placeholder) copy of a credential file: the secrets home first, then any other worktree of this repository.
 harness_find_real_credentials() {
-  local root="$1" f="$2" marker dir
+  local root="$1" f="$2" marker dir home
   marker=$(harness_placeholder_marker "$f")
+  home="$(harness_secrets_home)/$f.swift"
+  if [ -f "$home" ] && ! grep -q "$marker" "$home"; then echo "$home"; return; fi
   git -C "$root" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while read -r dir; do
     [ "$dir" = "$root" ] && continue
     if [ -f "$dir/OpenEmu/$f.swift" ] && ! grep -q "$marker" "$dir/OpenEmu/$f.swift"; then echo "$dir/OpenEmu/$f.swift"; break; fi
@@ -33,22 +39,25 @@ harness_find_real_credentials() {
 }
 
 # A fresh worktree has no copy of the gitignored credential files, and the app does not build without them. Use a
-# real copy from another worktree of this repository when there is one (they are gitignored and stay on this Mac);
-# otherwise the template, with a warning, because a build with the placeholders cannot sign in to the service.
+# real copy (the secrets home, else another worktree of this repository) when the file is missing or still holds the
+# placeholders; otherwise the template, with a warning, because a build with the placeholders cannot sign in.
 harness_ensure_stubs() {
-  local root="$1" f real
+  local root="$1" f real marker
   for f in ScreenScraperDevCredentials CheatWorksSecrets; do
-    if [ ! -f "$root/OpenEmu/$f.swift" ]; then
+    marker=$(harness_placeholder_marker "$f")
+    if [ ! -f "$root/OpenEmu/$f.swift" ] || grep -q "$marker" "$root/OpenEmu/$f.swift"; then
       real=$(harness_find_real_credentials "$root" "$f")
       if [ -n "$real" ]; then
-        cp "$real" "$root/OpenEmu/$f.swift" && echo "----  copied OpenEmu/$f.swift from another worktree of this repository"
+        cp "$real" "$root/OpenEmu/$f.swift" && chmod 600 "$root/OpenEmu/$f.swift" && echo "----  filled OpenEmu/$f.swift with the real file from ${real%/*}"
+      elif [ -f "$root/OpenEmu/$f.swift" ]; then
+        :
       elif [ -f "$root/OpenEmu/$f.template.swift" ]; then
         cp "$root/OpenEmu/$f.template.swift" "$root/OpenEmu/$f.swift" && echo "----  created OpenEmu/$f.swift from its template"
       fi
     fi
   done
   for f in $(harness_placeholder_credentials "$root"); do
-    echo "WARN  OpenEmu/$f.swift holds placeholders: this build cannot sign in to its service. Copy the real file from a worktree that has it." >&2
+    echo "WARN  OpenEmu/$f.swift holds placeholders: this build cannot sign in to its service. Put the real files in $(harness_secrets_home) (Scripts/save-secrets.sh does it from a checkout that has them)." >&2
   done
 }
 
