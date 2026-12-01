@@ -1,6 +1,6 @@
 cask "openemu-silicon" do
-  version "1.4.0"
-  sha256 "9e3d2938edd92552f04639576b6dabde2db6978971c24d7655a1a036c88f90b7"
+  version "1.5.0"
+  sha256 "fd6dfdfab89a1f2519a17085e4e37bbdf546c83439ddaf717f9e7a15c2a2f8b8"
 
   url "https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/v#{version}/OpenEmu-Silicon.dmg"
   name "OpenEmu Silicon"
