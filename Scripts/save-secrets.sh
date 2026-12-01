@@ -22,7 +22,12 @@ for f in ScreenScraperDevCredentials CheatWorksSecrets; do
   marker=$(harness_placeholder_marker "$f")
   if [ ! -f "$src" ]; then echo "skip  $f.swift: not in this checkout"
   elif grep -q "$marker" "$src"; then echo "skip  $f.swift: still holds the placeholders here, not saved"
-  else cp "$src" "$HOME_DIR/$f.swift" && chmod 600 "$HOME_DIR/$f.swift" && echo "saved $f.swift -> $HOME_DIR"; saved=$((saved + 1)); fi
+  else
+    dst="$HOME_DIR/$f.swift"
+    # Keep the previous saved copy if this checkout's differs, so a stale checkout cannot silently replace a newer value.
+    if [ -f "$dst" ] && ! cmp -s "$src" "$dst"; then cp "$dst" "$dst.previous" && chmod 600 "$dst.previous" && echo "note  $f.swift: the saved copy differed; kept it as $f.swift.previous"; fi
+    if cp "$src" "$dst" && chmod 600 "$dst"; then echo "saved $f.swift -> $HOME_DIR"; saved=$((saved + 1)); else echo "FAIL  could not save $f.swift to $HOME_DIR" >&2; fi
+  fi
 done
 [ "$saved" -gt 0 ] || { echo "Nothing saved. Run this from a checkout that has the real files." >&2; exit 1; }
 echo "Done. Back this folder up in your password manager. New worktrees and release.sh now fill from it."
