@@ -15,14 +15,9 @@ Everything before publishing is allowed without asking again: building, signing,
 
 ## Step 0: Check the release Mac first
 
-Run all of these before building, and report every gap at once.
+Run `PATH="$HOME/Library/Python/3.9/bin:$PATH" ./Scripts/release-doctor.sh` from the main checkout. It is read-only, never prints a secret, and reports every gap at once: `gh` login, Developer ID certificate, notarytool profile, real credential files, that the Sparkle key derives the public key in `SUPublicEDKey`, Sentry scopes (`project:write`, `project:releases`) with a default org and project, free disk space (about 30 GB), the branch, and the build numbers. Fix everything it lists before building.
 
-- `gh auth status` logged in; `security find-identity -v | grep "Developer ID Application"`; `xcrun notarytool history --keychain-profile OpenEmu`.
-- Real credentials: `OpenEmu/ScreenScraperDevCredentials.swift` and `OpenEmu/CheatWorksSecrets.swift` must not hold placeholders (`Scripts/doctor.sh`). They live in `~/.openemu-secrets`; never replace a real file with its template.
-- Sparkle key: `generate_keys -p` (from Sparkle's `bin`) prints the public key. It must equal `SUPublicEDKey` in `OpenEmu/OpenEmu-Info.plist`. Never print the private key.
-- Sentry: `sentry-cli info` shows `project:write` and `project:releases` in its scopes and a default org and project (`~/.sentryclirc`). A token with only `org:ci` fails the symbol upload with a 403.
-- Free disk space (a full core build set needs tens of GB; delete old folders under `~/Builds/openemu`).
-- `PATH` must include `~/Library/Python/3.9/bin` when running the release scripts.
+Where things live: the real credential files are saved in `~/.openemu-secrets` by `Scripts/save-secrets.sh` and filled into checkouts automatically; never replace a real file with its template. The Sparkle private key is in the login keychain (service `https://sparkle-project.org`, account `ed25519`); never print it. Sentry settings are in `~/.sentryclirc`.
 
 ## Step 1: Scope what changed
 
@@ -46,7 +41,7 @@ For each changed core (and new ones): bump the core version, build and package (
 
 ## Step 3: Version
 
-Read `CFBundleShortVersionString` and `CFBundleVersion` from `OpenEmu/OpenEmu-Info.plist`. The new build number must equal the next `sparkle:version` in `appcast.xml` (the highest plus one) or Sparkle loops forever. Set both keys in the main checkout's working tree before running the script. Leave it uncommitted; `release.sh` commits it to the release branch.
+`release.sh` sets `CFBundleShortVersionString` and `CFBundleVersion` in `OpenEmu/OpenEmu-Info.plist` itself (the build number is the highest `sparkle:version` in `appcast.xml` plus one), and refuses to run if `appcast.xml` already has the version. Only confirm the version number with the maintainer; there is nothing to bump by hand.
 
 ## Step 4: Release notes
 
@@ -107,7 +102,11 @@ When the maintainer says a step is done, check that the release is public and it
 
 The release PR and the cores PR change only appcasts, the cask and the version. Do not wait on the heavy build and unit-test jobs for them: they recompile an app that is already archived, notarized and tested, and they can sit in the macOS runner queue for over an hour. What matters: the appcast lint passes (after the release is published), the Sparkle signature is present, the build number is the next one, and the DMG checks in Step 6 passed. If only the heavy jobs are unfinished, ask the maintainer whether to merge as admin (`gh pr merge N --merge --admin`); say in the PR why. Never bypass a failing appcast lint.
 
+The build workflow now has a `Detect app changes` job: a pull request that touches only appcasts, the cask, docs, markdown at the top level, `Releases/`, or version numbers in the app plist skips the app build, unit tests and headless checks, so the release PR needs only the fast checks. Any other change builds as before. If the detector itself fails, the builds run. When a PR is not eligible and the macOS runners are backed up, the same admin-merge rule above applies.
+
 To keep the queue short: at the start, cancel queued runs of merged or stale branches (`gh run cancel`), avoid unrelated PRs until the release is merged, and expect a full build of `main` after each merge.
+
+After the app release is published and the release PR is merged, update the Homebrew tap: `./Scripts/update-tap.sh VERSION`. It checks the published DMG against the live appcast and commits the new version and checksum to `OpenEmu-Silicon/homebrew-openemu-silicon`. Run it only after publishing, since the cask downloads the published DMG. (The old `Casks/openemu-silicon.rb` in this repo is still updated by `release.sh`, for people who tapped the old way.)
 
 After the merges: switch the main checkout back to `main`, close the issues the release fixed, and sweep for any left open.
 
