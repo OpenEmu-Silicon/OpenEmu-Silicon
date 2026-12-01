@@ -376,10 +376,20 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          # This step must never fail: a failed `changes` job would skip the builds that depend on it.
+          # Any doubt (API error, empty list, unexpected file) means app=true, and the full build runs.
+          set +e
           if [ "$EVENT" != "pull_request" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          files=$(gh api "repos/${{ github.repository }}/pulls/$PR/files" --paginate --jq '.[].filename')
-          other=$(echo "$files" | grep -v -E '^(appcast\.xml|oecores\.xml|Appcasts/|Casks/|Releases/|docs/|OpenEmu/OpenEmu-Info\.plist$|.*\.md$)' || true)
-          if [ -z "$files" ] || [ -n "$other" ]; then
+          json=$(gh api "repos/${{ github.repository }}/pulls/$PR/files" --paginate 2>/dev/null)
+          if [ $? -ne 0 ] || [ -z "$json" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; echo "Could not list the changed files; the full build runs."; exit 0; fi
+          # Both the new and the old name of every file: a rename out of a source folder must not look like bookkeeping.
+          files=$(printf '%s\n' "$json" | jq -r '.[] | .filename, (.previous_filename // empty)' 2>/dev/null)
+          if [ -z "$files" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          other=$(printf '%s\n' "$files" | grep -v -E '^(appcast\.xml|oecores\.xml|Appcasts/|Casks/|Releases/|docs/|[^/]*\.md$|OpenEmu/OpenEmu-Info\.plist$)')
+          # The version plist may only change version-number strings (for example 1.4.0 -> 1.5.0, 23 -> 24).
+          plist_bad=$(printf '%s\n' "$json" | jq -r '.[] | select(.filename == "OpenEmu/OpenEmu-Info.plist") | (.patch // "+no patch")' 2>/dev/null \
+            | grep -E '^[+-]' | grep -v -E '^(\+\+\+|---)' | grep -v -E '^[+-][[:space:]]*<string>[0-9]+(\.[0-9]+)*</string>[[:space:]]*$')
+          if [ -n "$other" ] || [ -n "$plist_bad" ]; then
             echo "app=true" >> "$GITHUB_OUTPUT"
             echo "App or source files changed; the full build runs."
           else
@@ -391,7 +401,7 @@ jobs:
     name: Build (arm64)
     needs: changes
     # Draft PRs skip the macOS builds; marking one ready for review starts them.
-    if: needs.changes.outputs.app == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: macos-latest
 
     steps:
@@ -451,7 +461,7 @@ jobs:
   app-unit-tests:
     name: App unit tests (OpenEmuTests)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true')
     runs-on: macos-latest
     timeout-minutes: 30
 
@@ -503,7 +513,7 @@ jobs:
     # loads, draws, takes button presses, and round-trips save states. See Scripts/headless/.
     name: Headless core checks (Game Boy)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true')
     runs-on: macos-latest
     timeout-minutes: 30
 

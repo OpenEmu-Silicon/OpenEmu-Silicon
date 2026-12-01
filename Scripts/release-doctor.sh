@@ -31,8 +31,9 @@ else bad "placeholders in: $holders (fix: Scripts/save-secrets.sh from a checkou
 # Sparkle key: the public key it derives must be the one the app trusts
 GK=$(find ~/Library/Developer/Xcode/DerivedData "$HOME/Builds" -path "*/Sparkle/bin/generate_keys" 2>/dev/null | head -1)
 APP_KEY=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' OpenEmu/OpenEmu-Info.plist 2>/dev/null)
+DERIVED=""; [ -n "$GK" ] && DERIVED=$("$GK" -p 2>/dev/null)
 if [ -z "$GK" ]; then warn "Sparkle generate_keys not found (build the project once so the package resolves)"
-elif [ "$("$GK" -p 2>/dev/null)" = "$APP_KEY" ]; then ok "Sparkle signing key matches the app's SUPublicEDKey"
+elif [ -n "$APP_KEY" ] && [ -n "$DERIVED" ] && [ "$DERIVED" = "$APP_KEY" ]; then ok "Sparkle signing key matches the app's SUPublicEDKey"
 else bad "Sparkle signing key is missing or does not match SUPublicEDKey (the private key lives in the login keychain, service https://sparkle-project.org, account ed25519)"; fi
 
 # Sentry: needs project:write and project:releases, and a default org and project

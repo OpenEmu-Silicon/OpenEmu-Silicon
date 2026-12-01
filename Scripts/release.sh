@@ -16,7 +16,8 @@
 #
 # What it does NOT do:
 #   - Publish the GitHub Release (stays as draft — you review and publish manually)
-#   - Bump version numbers in the Xcode project (do that before running this script)
+#   - Bump MARKETING_VERSION in the Xcode project. It does set CFBundleVersion and CFBundleShortVersionString in
+#     OpenEmu-Info.plist itself, and refuses to run if appcast.xml already has this version.
 #
 # Requirements:
 #   - xcrun notarytool credentials stored: xcrun notarytool store-credentials OpenEmu
@@ -124,6 +125,10 @@ PLIST_BUILD_VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$PLIST
 CURRENT_MAX=$(grep -o 'sparkle:version="[0-9]*"' "$APPCAST" | grep -o '[0-9]*' | sort -n | tail -1)
 NEXT_VERSION=$((CURRENT_MAX + 1))
 
+# Re-run guard: if the appcast already advertises this version, the release was already built. Do not bump again.
+if grep -q "sparkle:shortVersionString=\"$VERSION\"" "$APPCAST"; then
+  die "appcast.xml already has version $VERSION (sparkle:version $CURRENT_MAX). This release was already prepared. Check the draft release and PR, or pick a new version."
+fi
 if [ "$PLIST_BUILD_VERSION" != "$NEXT_VERSION" ]; then
   # The plist has to carry the build number the appcast will advertise, or Sparkle loops forever. Set it here.
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NEXT_VERSION" "$PLIST"
@@ -134,7 +139,7 @@ if [ "$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PLIST" 2
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
   echo "Set CFBundleShortVersionString to $VERSION in OpenEmu-Info.plist"
 fi
-echo "OK: CFBundleVersion ($PLIST_BUILD_VERSION) matches next sparkle:version ($NEXT_VERSION)"
+echo "OK: version $VERSION, build $PLIST_BUILD_VERSION (the next sparkle:version)"
 
 # ── 1. Archive ────────────────────────────────────────────────────────────────
 step "1/5  Archiving OpenEmu (Release)"
