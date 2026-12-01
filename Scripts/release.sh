@@ -125,11 +125,14 @@ CURRENT_MAX=$(grep -o 'sparkle:version="[0-9]*"' "$APPCAST" | grep -o '[0-9]*' |
 NEXT_VERSION=$((CURRENT_MAX + 1))
 
 if [ "$PLIST_BUILD_VERSION" != "$NEXT_VERSION" ]; then
-  die "CFBundleVersion mismatch.
-  OpenEmu-Info.plist has CFBundleVersion = \"$PLIST_BUILD_VERSION\"
-  appcast.xml will write sparkle:version = \"$NEXT_VERSION\"
-  These must match or Sparkle will offer the update in a loop.
-  Fix: set CFBundleVersion to $NEXT_VERSION in OpenEmu-Info.plist before running this script."
+  # The plist has to carry the build number the appcast will advertise, or Sparkle loops forever. Set it here.
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NEXT_VERSION" "$PLIST"
+  PLIST_BUILD_VERSION="$NEXT_VERSION"
+  echo "Set CFBundleVersion to $NEXT_VERSION in OpenEmu-Info.plist (the next sparkle:version)"
+fi
+if [ "$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PLIST" 2>/dev/null)" != "$VERSION" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+  echo "Set CFBundleShortVersionString to $VERSION in OpenEmu-Info.plist"
 fi
 echo "OK: CFBundleVersion ($PLIST_BUILD_VERSION) matches next sparkle:version ($NEXT_VERSION)"
 

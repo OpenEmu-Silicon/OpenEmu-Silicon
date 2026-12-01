@@ -356,10 +356,42 @@ jobs:
           # OpenEmuBase + Azahar.oecoreplugin (adhoc-signed, no identity needed).
           ./Scripts/build-azahar-core.sh
 
+  changes:
+    # Release PRs change only the appcast, the Homebrew cask and the version number. Rebuilding and unit-testing an
+    # app that was already archived, notarized and tested adds nothing, and the macOS runners can queue for an hour.
+    # So the app build and test jobs are skipped when a pull request touches only those files. A skipped required
+    # check counts as passing. Pushes and manual runs always build.
+    name: Detect app changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - name: Does the change touch anything beyond release bookkeeping?
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api "repos/${{ github.repository }}/pulls/$PR/files" --paginate --jq '.[].filename')
+          other=$(echo "$files" | grep -v -E '^(appcast\.xml|oecores\.xml|Appcasts/|Casks/|Releases/|docs/|OpenEmu/OpenEmu-Info\.plist$|.*\.md$)' || true)
+          if [ -z "$files" ] || [ -n "$other" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "App or source files changed; the full build runs."
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+            echo "Release bookkeeping only; skipping the app build and unit tests."
+          fi
+
   build:
     name: Build (arm64)
+    needs: changes
     # Draft PRs skip the macOS builds; marking one ready for review starts them.
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: needs.changes.outputs.app == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: macos-latest
 
     steps:
@@ -418,6 +450,8 @@ jobs:
 
   app-unit-tests:
     name: App unit tests (OpenEmuTests)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
 
@@ -468,6 +502,8 @@ jobs:
     # Runs the Gambatte core with no window against a small test ROM written for this repo:
     # loads, draws, takes button presses, and round-trips save states. See Scripts/headless/.
     name: Headless core checks (Game Boy)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
 
