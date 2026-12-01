@@ -4,7 +4,18 @@
   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>mGBA</title>
-                                    <item>
+                                        <item>
+      <title>mGBA 0.10.10.3</title>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/mGBA.oecoreplugin.zip"
+        sparkle:version="0.10.10.3"
+        sparkle:shortVersionString="0.10.10.3"
+        sparkle:edSignature="OqrikOvoI41Gp1PQFt5chvD7C6/wP1A5xwvBCsGOoviD0Z/1Q6g9zIGhNUvnw/KUleXER5AcjgafvHNm4V1KDA=="
+        length="808678"
+        type="application/octet-stream" />
+    </item>
+<item>
       <title>mGBA 0.10.10.2</title>
       <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
       <enclosure

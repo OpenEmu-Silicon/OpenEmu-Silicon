@@ -4,7 +4,18 @@
   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>Flycast</title>
-            <item>
+                <item>
+      <title>Flycast 2.4.4</title>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Flycast.oecoreplugin.zip"
+        sparkle:version="2.4.4"
+        sparkle:shortVersionString="2.4.4"
+        sparkle:edSignature="EEKJ8ap8/BoGL+qrTTlQZ4XUVuG2bHiuk9b7vlHlrI5t5F6QRHp5UQp8TAZu3wxFLXwlho9pUe/JIP+gi/4SBw=="
+        length="3315416"
+        type="application/octet-stream" />
+    </item>
+<item>
       <title>Flycast 2.4.3</title>
       <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
       <enclosure

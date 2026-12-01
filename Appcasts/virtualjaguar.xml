@@ -4,7 +4,18 @@
   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>VirtualJaguar</title>
-            <item>
+                <item>
+      <title>VirtualJaguar 2.1.3</title>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/VirtualJaguar.oecoreplugin.zip"
+        sparkle:version="2.1.3"
+        sparkle:shortVersionString="2.1.3"
+        sparkle:edSignature="QGl+OyT/gBGMzFU4+Nwb/yU42bm4WEUAEMvZym1siPHOvV9FwRMDLH+sUsleg8Fk8FLPxcP0e7wH/qvARpkdDA=="
+        length="1851288"
+        type="application/octet-stream" />
+    </item>
+<item>
       <title>VirtualJaguar 2.1.2</title>
       <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
       <enclosure

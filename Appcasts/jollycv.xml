@@ -4,7 +4,18 @@
   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>JollyCV</title>
-            <item>
+                <item>
+      <title>JollyCV 1.0.4</title>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/JollyCV.oecoreplugin.zip"
+        sparkle:version="1.0.4"
+        sparkle:shortVersionString="1.0.4"
+        sparkle:edSignature="CRSWvogxbEQiiMjIlug4w3tBAKxv5nN5BUf5AkzjCFlg6aDYCCMSWcvYcEaDW6g5H5L75Dh11CT2zRdrqN/IBw=="
+        length="469482"
+        type="application/octet-stream" />
+    </item>
+<item>
       <title>JollyCV 1.0.3</title>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
       <enclosure

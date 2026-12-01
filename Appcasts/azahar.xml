@@ -4,6 +4,16 @@
   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>Azahar</title>
-    <!-- No release yet. Add the first <item> when the Azahar plugin ships (Scripts/update_core_appcast.py). -->
+        <item>
+      <title>Azahar 0.1.0.0</title>
+      <sparkle:minimumSystemVersion>13.4</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Azahar.oecoreplugin.zip"
+        sparkle:version="0.1.0.0"
+        sparkle:shortVersionString="0.1.0.0"
+        sparkle:edSignature="KP3DHQW1M7pp57DtnynujE2UPeoXO7odwRcqfflls+Ypjf/GdUGJ2hmM8Ak5PbuXuvoiuxNETtJJ+5xZ9eMKCQ=="
+        length="13070462"
+        type="application/octet-stream" />
+    </item>
   </channel>
 </rss>
