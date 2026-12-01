@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Dolphin.oecoreplugin.zip"
         sparkle:version="5.0.16211.3"
         sparkle:shortVersionString="5.0.16211.3"
+        sparkle:edSignature="UPrP2ONBfjDWOk5+d8F3DwF+hUX08lTuJ1Ibhum1uAQF2aiIduXzwDMDcNaHX7ozRc7a/lk2tFl50+4ilqoBDg=="
         length="15780011"
         type="application/octet-stream" />
     </item>

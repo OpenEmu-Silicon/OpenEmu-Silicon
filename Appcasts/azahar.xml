@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Azahar.oecoreplugin.zip"
         sparkle:version="0.1.0.0"
         sparkle:shortVersionString="0.1.0.0"
+        sparkle:edSignature="KP3DHQW1M7pp57DtnynujE2UPeoXO7odwRcqfflls+Ypjf/GdUGJ2hmM8Ak5PbuXuvoiuxNETtJJ+5xZ9eMKCQ=="
         length="13070462"
         type="application/octet-stream" />
     </item>

@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/mGBA.oecoreplugin.zip"
         sparkle:version="0.10.10.3"
         sparkle:shortVersionString="0.10.10.3"
+        sparkle:edSignature="OqrikOvoI41Gp1PQFt5chvD7C6/wP1A5xwvBCsGOoviD0Z/1Q6g9zIGhNUvnw/KUleXER5AcjgafvHNm4V1KDA=="
         length="808678"
         type="application/octet-stream" />
     </item>

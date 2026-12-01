@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/GenesisPlus.oecoreplugin.zip"
         sparkle:version="1.7.5.10"
         sparkle:shortVersionString="1.7.5.10"
+        sparkle:edSignature="yV0wdr6DqgNaQMGGzy5qsG8vvVmBw3EHaibTbTBLtN4AmCPwsqt2fhXZb4Zk/nxlJ1NTDqXCECkzwGv1/EIBCg=="
         length="1693688"
         type="application/octet-stream" />
     </item>

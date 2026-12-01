@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Bliss.oecoreplugin.zip"
         sparkle:version="2.1.4"
         sparkle:shortVersionString="2.1.4"
+        sparkle:edSignature="/AUaVukWKDJe44gEfqN8MTP8KhxUSz/c++NivZg0eFljkydHJRFBdNd3yMrnp1MXF3wDlBB4SZLIU86dkicTAg=="
         length="574857"
         type="application/octet-stream" />
     </item>

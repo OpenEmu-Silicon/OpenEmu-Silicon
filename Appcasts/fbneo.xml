@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/FBNeo.oecoreplugin.zip"
         sparkle:version="1.0.0.0"
         sparkle:shortVersionString="1.0.0.0"
+        sparkle:edSignature="sHcD4/kgMeHolR0EXOp6nJq5yUKbJ2jJOSpnuNLjeH1Wv5Jd0sj1d8iao5zy5QSs73RTHLsySwohkRaIReujAA=="
         length="11024591"
         type="application/octet-stream" />
     </item>

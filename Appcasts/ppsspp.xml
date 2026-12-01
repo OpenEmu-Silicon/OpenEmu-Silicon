@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/PPSSPP.oecoreplugin.zip"
         sparkle:version="1.14.11"
         sparkle:shortVersionString="1.14.11"
+        sparkle:edSignature="4Es/fucAq9AveY9muywi/X3InTgLsZJFK4AXBl8wVrJMQqWp9FoOX6fJwaXQy7NqLa21FMBIpwRwjFPICfxcBw=="
         length="12881420"
         type="application/octet-stream" />
     </item>

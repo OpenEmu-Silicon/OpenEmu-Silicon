@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Gambatte.oecoreplugin.zip"
         sparkle:version="0.5.7"
         sparkle:shortVersionString="0.5.7"
+        sparkle:edSignature="4w8fpmBT/xeg9OMVPGa4J/mvpXjy2pzppqtXgeW/1xWymg1sw/Elgg1pxvkUEDtSDbTpB/w4TSimpoLMo8ytDg=="
         length="766184"
         type="application/octet-stream" />
     </item>

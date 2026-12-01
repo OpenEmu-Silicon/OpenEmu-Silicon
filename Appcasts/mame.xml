@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/MAME.oecoreplugin.zip"
         sparkle:version="0.289.0.0"
         sparkle:shortVersionString="0.289.0.0"
+        sparkle:edSignature="D68mI/P/8jvOzlr0iWca7js1PIKAh6Q8hz06pngdYDZTy48LNbNk08B/IioO9IlyUc+H7xiFbinSzmMA/5BgCw=="
         length="69294453"
         type="application/octet-stream" />
     </item>

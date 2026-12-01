@@ -11,6 +11,7 @@
         url="https://github.com/OpenEmu-Silicon/OpenEmu-Silicon/releases/download/cores-v1.7.0/Mednafen.oecoreplugin.zip"
         sparkle:version="1.26.8.3"
         sparkle:shortVersionString="1.26.8.3"
+        sparkle:edSignature="6+xPBfijDMpVa24E1BrHJsAAzpp39sNeZoJdntvQlvb86RRIqASwt/1G7Pm8gREDCPsLi2+/yHkmx2GZrNwiAQ=="
         length="7872650"
         type="application/octet-stream" />
     </item>
