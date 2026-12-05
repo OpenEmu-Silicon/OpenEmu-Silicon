@@ -128,6 +128,13 @@ else
   SKIPPED+=("headless Game Boy checks (no change under OpenEmu-SDK, OpenEmuKit, Gambatte or Scripts/headless; --all runs them)")
 fi
 
+# 5b. Headless: Gambatte and mGBA offer the live memory areas Archipelago's BizHawk Client worlds use.
+if touches '^(OpenEmu-SDK/|Gambatte/|mGBA/src/platform/openemu/|Scripts/headless/|Scripts/prove\.sh)'; then
+  step "headless-archipelago" ./Scripts/headless/archipelago-checks.sh
+else
+  SKIPPED+=("headless Archipelago memory checks (no change under OpenEmu-SDK, Gambatte, mGBA's OpenEmu glue or Scripts/headless; --all runs them)")
+fi
+
 # 6. Optional: any core on any ROM, headless. Passing means it loaded and ran every frame without crashing.
 if [ -n "$CORE" ]; then
   step "headless-$CORE" ./Scripts/headless/run.sh "$CORE" --rom "$ROM" --frames "$FRAMES" --audio
