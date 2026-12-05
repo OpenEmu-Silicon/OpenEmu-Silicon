@@ -149,18 +149,21 @@ public:
     uint8_t busRead8(uint16_t address) const;
 
     /** Memory areas an outside tool (such as an Archipelago client) can read and write. */
-    enum MemoryArea { MEMORY_ROM = 0, MEMORY_WRAM = 1, MEMORY_CARTRAM = 2 };
+    enum MemoryArea { MEMORY_ROM = 0, MEMORY_WRAM = 1, MEMORY_CARTRAM = 2,
+                      MEMORY_VRAM = 3, MEMORY_OAM = 4, MEMORY_HRAM = 5 };
 
     /**
       * Points at the start of a whole memory area and sets 'size' to its length in bytes.
       * The ROM is the full image, work RAM is all banks in order (bank n at n * 0x1000),
-      * and cartridge RAM is all banks in order. Returns 0 with size 0 if no ROM is loaded.
+      * cartridge RAM is all banks in order, and video RAM is both banks in order (bank n at
+      * n * 0x2000, 0x4000 bytes even on Game Boy). OAM is the 160 bytes at 0xFE00 and high RAM the 127 bytes at 0xFF80.
+      * Returns 0 with size 0 if no ROM is loaded.
       */
     unsigned char * memoryArea(MemoryArea area, std::size_t &size) const;
 
     /**
       * Writes a byte on the Game Boy bus where plain memory backs the address
-      * (work RAM and enabled cartridge RAM). Other addresses are left alone.
+      * (work RAM, enabled cartridge RAM and high RAM). Other addresses are left alone.
       */
     void busWritePlain(uint16_t address, uint8_t value);
 

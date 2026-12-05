@@ -745,7 +745,10 @@ const int GBMap[] = {gambatte::InputGetter::UP, gambatte::InputGetter::DOWN, gam
 //   ROM         the whole ROM image, writable (some games patch ROM at runtime)
 //   WRAM        all work RAM banks in order, bank n at n * 0x1000 (0x2000 bytes on GB, 0x8000 on GBC)
 //   CartRAM     all cartridge RAM banks in order
-//   System Bus  the 16-bit Game Boy bus; writes only reach work RAM and enabled cartridge RAM
+//   VRAM        both video RAM banks in order, bank n at n * 0x2000 (0x4000 bytes; bank 1 is GBC only)
+//   OAM         sprite attributes at 0xFE00, 160 bytes
+//   HRAM        high RAM at 0xFF80, 127 bytes
+//   System Bus  the 16-bit Game Boy bus; writes only reach work RAM, enabled cartridge RAM and high RAM
 
 static NSString *const GBLiveMemorySystemBus = @"System Bus";
 static const NSUInteger GBSystemBusSize = 0x10000;
@@ -760,6 +763,12 @@ static BOOL GBLiveMemoryArea(NSString *area, unsigned char **data, size_t *size)
         which = gambatte::GB::MEMORY_WRAM;
     else if ([area isEqualToString:@"CartRAM"])
         which = gambatte::GB::MEMORY_CARTRAM;
+    else if ([area isEqualToString:@"VRAM"])
+        which = gambatte::GB::MEMORY_VRAM;
+    else if ([area isEqualToString:@"OAM"])
+        which = gambatte::GB::MEMORY_OAM;
+    else if ([area isEqualToString:@"HRAM"])
+        which = gambatte::GB::MEMORY_HRAM;
     else
         return NO;
 
@@ -778,7 +787,7 @@ static BOOL GBLiveMemoryArea(NSString *area, unsigned char **data, size_t *size)
 - (NSArray<NSString *> *)liveMemoryAreaNames
 {
     if (!gb.isLoaded()) return @[];
-    return @[@"ROM", @"WRAM", @"CartRAM", GBLiveMemorySystemBus];
+    return @[@"ROM", @"WRAM", @"CartRAM", @"VRAM", @"OAM", @"HRAM", GBLiveMemorySystemBus];
 }
 
 - (NSUInteger)sizeOfLiveMemoryArea:(NSString *)area

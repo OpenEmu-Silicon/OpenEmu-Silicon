@@ -21,9 +21,16 @@ import sys
 PORTS = range(43055, 43060)
 
 AREAS = {
-    "GB": ["ROM", "WRAM", "CartRAM", "System Bus"],
-    "GBC": ["ROM", "WRAM", "CartRAM", "System Bus"],
-    "GBA": ["ROM", "EWRAM", "IWRAM", "System Bus"],
+    "GB": ["ROM", "WRAM", "CartRAM", "VRAM", "OAM", "HRAM", "System Bus"],
+    "GBC": ["ROM", "WRAM", "CartRAM", "VRAM", "OAM", "HRAM", "System Bus"],
+    "GBA": ["ROM", "EWRAM", "IWRAM", "Combined WRAM", "BIOS", "PALRAM", "VRAM", "OAM", "SRAM", "System Bus"],
+}
+# Sizes BizHawk reports for these areas, which clients may check. ROM, WRAM and CartRAM depend on the game.
+FIXED_SIZES = {
+    "GB": {"VRAM": 0x4000, "OAM": 0xA0, "HRAM": 0x7F, "System Bus": 0x10000},
+    "GBC": {"VRAM": 0x4000, "OAM": 0xA0, "HRAM": 0x7F, "System Bus": 0x10000},
+    "GBA": {"EWRAM": 0x40000, "IWRAM": 0x8000, "Combined WRAM": 0x48000, "BIOS": 0x4000, "PALRAM": 0x400,
+            "VRAM": 0x18000, "OAM": 0x400, "SRAM": 0x20000, "System Bus": 0x10000000},
 }
 RAM_AREA = {"GB": "WRAM", "GBC": "WRAM", "GBA": "EWRAM"}
 TITLE = {"GB": (0x134, 16), "GBC": (0x134, 16), "GBA": (0xA0, 12)}
@@ -78,6 +85,45 @@ def connect(port):
     return None, None
 
 
+def flip_and_undo(conn, write_area, write_address, read_area, read_address, label):
+    """Flip one byte through write_area, read it back through read_area, and put it back, in one frame."""
+    original = unb64(conn.send([{"type": "READ", "domain": read_area, "address": read_address, "size": 1}])[0]["value"])[0]
+    replies = conn.send([
+        {"type": "GUARD", "domain": read_area, "address": read_address, "expected_data": b64([original])},
+        {"type": "WRITE", "domain": write_area, "address": write_address, "value": b64([original ^ 0xFF])},
+        {"type": "READ", "domain": read_area, "address": read_address, "size": 1},
+        {"type": "WRITE", "domain": read_area, "address": read_address, "value": b64([original])},
+    ])
+    if replies[0].get("value") is True:
+        check(unb64(replies[2]["value"]) == [original ^ 0xFF], label)
+    else:
+        check(True, f"{label}: skipped because the game changed the byte first (rerun to see the write)")
+
+
+def check_combined_wram(conn):
+    """Combined WRAM is EWRAM followed by IWRAM, as in BizHawk's mGBA core."""
+    replies = conn.send([
+        {"type": "READ", "domain": "EWRAM", "address": 0x3FFF0, "size": 0x10},
+        {"type": "READ", "domain": "IWRAM", "address": 0, "size": 0x10},
+        {"type": "READ", "domain": "Combined WRAM", "address": 0x3FFF0, "size": 0x20},
+    ])
+    ewram, iwram, combined = (unb64(r["value"]) for r in replies)
+    check(combined == ewram + iwram, "Combined WRAM is EWRAM, then IWRAM from 0x40000")
+    flip_and_undo(conn, "Combined WRAM", 0x40000 + 0x7FF0, "IWRAM", 0x7FF0, "a Combined WRAM WRITE lands in IWRAM")
+    flip_and_undo(conn, "Combined WRAM", 0x3FFF0, "EWRAM", 0x3FFF0, "a Combined WRAM WRITE lands in EWRAM")
+
+
+def check_hram(conn):
+    """HRAM is the 127 bytes at 0xFF80, and the System Bus reaches it."""
+    replies = conn.send([
+        {"type": "READ", "domain": "HRAM", "address": 0, "size": 0x7F},
+        {"type": "READ", "domain": "System Bus", "address": 0xFF80, "size": 0x7F},
+    ])
+    check(unb64(replies[0]["value"]) == unb64(replies[1]["value"]), "HRAM is what the System Bus shows at 0xFF80")
+    flip_and_undo(conn, "System Bus", 0xFFFE, "HRAM", 0x7E, "a System Bus WRITE lands in HRAM")
+    flip_and_undo(conn, "HRAM", 0x7E, "System Bus", 0xFFFE, "an HRAM WRITE shows on the System Bus")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Check a running game's Archipelago connection.")
     parser.add_argument("--port", type=int, help="port to use instead of scanning 43055-43059")
@@ -107,6 +153,8 @@ def main():
         sizes[area] = reply.get("value", -1)
         check(reply.get("type") == "MEMORY_SIZE_RESPONSE", f"MEMORY_SIZE {area}", hex(sizes[area]))
     check(sizes["ROM"] > 0, "ROM is not empty")
+    for area, size in FIXED_SIZES[system].items():
+        check(sizes.get(area) == size, f"{area} is the size BizHawk reports", f"{hex(sizes.get(area, -1))}, want {hex(size)}")
 
     title_address, title_length = TITLE[system]
     reply = conn.send([{"type": "READ", "domain": "ROM", "address": title_address, "size": title_length}])[0]
@@ -156,6 +204,11 @@ def main():
         check(unb64(replies[2]["value"]) == [first ^ 0xFF], "a System Bus WRITE lands in RAM")
     else:
         check(True, "System Bus WRITE skipped because the game changed the byte first (rerun to see the write)")
+
+    if system == "GBA":
+        check_combined_wram(conn)
+    else:
+        check_hram(conn)
 
     # A ROM WRITE lands (some games patch their ROM at runtime). The ROM does not change by itself, so no guard.
     rom_address = title_address + title_length - 1

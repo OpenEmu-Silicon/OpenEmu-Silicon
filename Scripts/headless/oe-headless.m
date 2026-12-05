@@ -7,6 +7,11 @@
 //               [--search-byte FRAME:HEXVALUE ...] [--cheat-at FRAME:CODE ...] [--reset-at FRAME ...]
 //               [--display-mode-at FRAME:NAME ...]
 //               [--buffer-once] [--save-file-at FRAME:PATH ...] [--load-file-at FRAME:PATH ...]
+//               [--live-areas-at FRAME ...] [--live-read-at FRAME:AREA:HEXADDRESS:LENGTH ...]
+//               [--live-write-at FRAME:AREA:HEXADDRESS:HEXBYTES ...]
+//
+// The --live-* steps use the live memory methods Archipelago clients go through. They run after the
+// frame, inside -performLiveMemoryTransaction:, in the order they were given.
 //
 // --buffer-once asks the core for its video buffer only before the first frame, the way Release builds
 // of the app do (Debug builds ask again every frame from an assert), so a core that loses the buffer
@@ -26,6 +31,10 @@
 //   region <name> address=<hex> bytes=<n>  (for --search-byte, once per readable memory region)
 //   hit <hex address>                      (for --search-byte, every byte equal to the value, addressed
 //                                           the way the cheat search window addresses it)
+//   live-platform <name>                   (for --live-areas-at)
+//   live-area <name> size=<hex>            (for --live-areas-at, once per area)
+//   live-read <area> <hex address> <hex bytes>|unknown-area   (for --live-read-at)
+//   live-write <area> <hex address> ok|unknown-area           (for --live-write-at)
 //   done frames=<n>
 // Any failure prints "error: <reason>" and exits non-zero.
 //
@@ -168,6 +177,7 @@ int main(int argc, char **argv)
         NSMutableDictionary<NSNumber *, NSString *> *saveFileAt = [NSMutableDictionary dictionary];
         NSMutableDictionary<NSNumber *, NSString *> *loadFileAt = [NSMutableDictionary dictionary];
         BOOL bufferOnce = NO;
+        NSMutableDictionary<NSNumber *, NSMutableArray<NSArray *> *> *liveAt = [NSMutableDictionary dictionary];
         NSMutableDictionary<NSNumber *, NSMutableArray<NSArray *> *> *inputs = [NSMutableDictionary dictionary];
 
         for (int i = 1; i < argc; i++) {
@@ -211,6 +221,35 @@ int main(int argc, char **argv)
                 unsigned value = 0;
                 [[NSScanner scannerWithString:parts[1]] scanHexInt:&value];
                 searchAt[@(parts[0].integerValue)] = @(value & 0xFF);
+                i++;
+            }
+            else if ([arg isEqual:@"--live-areas-at"] && next) {
+                NSNumber *frame = @(next.integerValue);
+                if (!liveAt[frame]) liveAt[frame] = [NSMutableArray array];
+                [liveAt[frame] addObject:@[@"areas"]];
+                i++;
+            }
+            else if (([arg isEqual:@"--live-read-at"] || [arg isEqual:@"--live-write-at"]) && next) {
+                NSArray<NSString *> *parts = [next componentsSeparatedByString:@":"];
+                if (parts.count != 4) return Fail([arg stringByAppendingString:@" wants FRAME:AREA:HEXADDRESS:VALUE"]);
+                unsigned long long address = 0;
+                if (![[NSScanner scannerWithString:parts[2]] scanHexLongLong:&address]) return Fail(@"bad hex address");
+                NSNumber *frame = @(parts[0].integerValue);
+                if (!liveAt[frame]) liveAt[frame] = [NSMutableArray array];
+                if ([arg isEqual:@"--live-read-at"]) {
+                    [liveAt[frame] addObject:@[@"read", parts[1], @(address), @(parts[3].integerValue)]];
+                } else {
+                    NSMutableData *bytes = [NSMutableData data];
+                    if (parts[3].length % 2) return Fail(@"--live-write-at wants an even number of hex digits");
+                    for (NSUInteger k = 0; k < parts[3].length; k += 2) {
+                        unsigned value = 0;
+                        if (![[NSScanner scannerWithString:[parts[3] substringWithRange:NSMakeRange(k, 2)]] scanHexInt:&value])
+                            return Fail(@"bad hex bytes");
+                        uint8_t byte = value;
+                        [bytes appendBytes:&byte length:1];
+                    }
+                    [liveAt[frame] addObject:@[@"write", parts[1], @(address), bytes]];
+                }
                 i++;
             }
             else if ([arg isEqual:@"--input"] && next) {
@@ -347,6 +386,37 @@ int main(int argc, char **argv)
                         if (bytes[offset] == wanted) printf("hit %08X\n", [region addressForOffset:offset]);
                     }
                 }
+            }
+            NSArray<NSArray *> *liveSteps = liveAt[@(frame)];
+            if (liveSteps.count) {
+                [core performLiveMemoryTransaction:^{
+                    for (NSArray *step in liveSteps) {
+                        if ([step[0] isEqual:@"areas"]) {
+                            printf("live-platform %s\n", ([core liveMemoryPlatform] ?: @"none").UTF8String);
+                            for (NSString *area in [core liveMemoryAreaNames])
+                                printf("live-area %s size=%lX\n", area.UTF8String, (unsigned long)[core sizeOfLiveMemoryArea:area]);
+                            continue;
+                        }
+                        NSString *area = step[1];
+                        uint64_t address = [step[2] unsignedLongLongValue];
+                        if ([step[0] isEqual:@"read"]) {
+                            NSUInteger length = [step[3] unsignedIntegerValue];
+                            NSMutableData *buffer = [NSMutableData dataWithLength:length];
+                            if (![core readLiveMemoryArea:area offset:address length:length into:buffer.mutableBytes]) {
+                                printf("live-read %s %llX unknown-area\n", area.UTF8String, address);
+                                continue;
+                            }
+                            NSMutableString *hex = [NSMutableString string];
+                            const uint8_t *b = buffer.bytes;
+                            for (NSUInteger k = 0; k < length; k++) [hex appendFormat:@"%02X", b[k]];
+                            printf("live-read %s %llX %s\n", area.UTF8String, address, hex.UTF8String);
+                        } else {
+                            NSData *bytes = step[3];
+                            BOOL known = [core writeLiveMemoryArea:area offset:address bytes:bytes.bytes length:bytes.length];
+                            printf("live-write %s %llX %s\n", area.UTF8String, address, known ? "ok" : "unknown-area");
+                        }
+                    }
+                }];
             }
             if ([hashAt containsObject:@(frame)] || frame == frames) {
                 NSString *video = core.gameCoreRendering == OEGameCoreRenderingMetal2 ? MetalVideoHash(core, frame) : VideoHash(core, videoBuffer);

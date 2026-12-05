@@ -46,12 +46,26 @@ public:
 	std::string const saveBasePath() const { return cart_.saveBasePath(); }
 
 //> OpenEmu
-	unsigned char * memoryArea(int area, std::size_t &size) const { return cart_.memoryArea(area, size); }
+	// OAM (4) and high RAM (5) live in ioamhram_; everything else is in the cartridge's memory.
+	unsigned char * memoryArea(int area, std::size_t &size) const {
+		unsigned char *ioamhram = const_cast<unsigned char *>(ioamhram_);
+		switch (area) {
+		case 4:
+			size = 0xA0;
+			return ioamhram;
+		case 5:
+			size = 0x7F;
+			return ioamhram + 0x180;
+		}
+		return cart_.memoryArea(area, size);
+	}
 
-	// Writes only where plain memory backs the address (work RAM, cartridge RAM), with no side effects.
+	// Writes only where plain memory backs the address (work RAM, cartridge RAM, high RAM), with no side effects.
 	void plainWrite(unsigned p, unsigned data) {
 		if (unsigned char *w = cart_.wmem(p >> 12))
 			w[p] = data;
+		else if (p - 0xFF80u < 0x7Fu)
+			ioamhram_[p - 0xFE00] = data;
 	}
 //< OpenEmu
 

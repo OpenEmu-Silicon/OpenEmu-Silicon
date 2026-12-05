@@ -74,7 +74,7 @@ public:
 	class PakInfo const pakInfo(bool multicartCompat) const;
 
 //> OpenEmu
-	// Whole ROM (0), work RAM (1) or cartridge RAM (2), for live memory access.
+	// Whole ROM (0), work RAM (1), cartridge RAM (2) or video RAM (3), for live memory access.
 	unsigned char * memoryArea(int area, std::size_t &size) const {
 		switch (area) {
 		case 0:
@@ -86,6 +86,9 @@ public:
 		case 2:
 			size = memptrs_.rambankdataend() - memptrs_.rambankdata();
 			return memptrs_.rambankdata();
+		case 3:
+			size = memptrs_.vramdataend() - memptrs_.vramdata();
+			return memptrs_.vramdata();
 		}
 		size = 0;
 		return 0;

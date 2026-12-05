@@ -441,15 +441,24 @@ const int GBAMap[] = {
 
 #pragma mark - Live Memory
 
-// Live memory areas for Archipelago clients. The names and layouts match what those
-// clients expect from other GBA emulators:
-//   ROM         the cartridge ROM from 0x08000000, writable (some games patch ROM at runtime)
-//   EWRAM       0x02000000, 256 KiB
-//   IWRAM       0x03000000, 32 KiB
-//   System Bus  the full 32-bit GBA bus; writes reach RAM, ROM and SRAM
+// Live memory areas for Archipelago clients. The names and layouts match BizHawk's mGBA core,
+// which is what those clients are written against:
+//   ROM            the cartridge ROM from 0x08000000, writable (some games patch ROM at runtime)
+//   EWRAM          0x02000000, 256 KiB
+//   IWRAM          0x03000000, 32 KiB
+//   Combined WRAM  EWRAM followed by IWRAM (IWRAM starts at 0x40000), 288 KiB
+//   BIOS           0x00000000, 16 KiB, read only
+//   PALRAM         0x05000000, 1 KiB
+//   VRAM           0x06000000, 96 KiB
+//   OAM            0x07000000, 1 KiB
+//   SRAM           the save data, reported as 128 KiB (the largest GBA save) whatever the save type;
+//                  bytes past the game's real save read as 0 and writes to them are ignored
+//   System Bus     the full 32-bit GBA bus; writes reach RAM, ROM and SRAM-type saves
 
 static NSString *const mGBALiveMemorySystemBus = @"System Bus";
+static NSString *const mGBALiveMemoryCombinedWRAM = @"Combined WRAM";
 static const uint32_t mGBASystemBusSize = 0x10000000;
+static const size_t mGBASRAMAreaSize = 128 * 1024;
 
 /// The memory block behind a plain area, or NO if the name is not one of them.
 static BOOL mGBALiveMemoryArea(struct mCore *core, NSString *area, uint8_t **data, size_t *size, uint32_t *base)
@@ -464,6 +473,22 @@ static BOOL mGBALiveMemoryArea(struct mCore *core, NSString *area, uint8_t **dat
 	} else if ([area isEqualToString:@"IWRAM"]) {
 		region = REGION_WORKING_IRAM;
 		*base = BASE_WORKING_IRAM;
+	} else if ([area isEqualToString:@"BIOS"]) {
+		region = REGION_BIOS;
+		*base = BASE_BIOS;
+	} else if ([area isEqualToString:@"PALRAM"]) {
+		region = REGION_PALETTE_RAM;
+		*base = BASE_PALETTE_RAM;
+	} else if ([area isEqualToString:@"VRAM"]) {
+		region = REGION_VRAM;
+		*base = BASE_VRAM;
+	} else if ([area isEqualToString:@"OAM"]) {
+		region = REGION_OAM;
+		*base = BASE_OAM;
+	} else if ([area isEqualToString:@"SRAM"]) {
+		// The mirror region is the whole save, even for 128 KiB flash (the main region is one bank).
+		region = REGION_CART_SRAM_MIRROR;
+		*base = BASE_CART_SRAM;
 	} else {
 		return NO;
 	}
@@ -472,6 +497,21 @@ static BOOL mGBALiveMemoryArea(struct mCore *core, NSString *area, uint8_t **dat
 	*data = core->getMemoryBlock(core, region, &blockSize);
 	*size = *data ? blockSize : 0;
 	return YES;
+}
+
+/// Splits a span of Combined WRAM into its EWRAM part and its IWRAM part.
+/// Each part's length is 0 when the span does not reach that area.
+static void mGBACombinedWRAMParts(uint64_t offset, NSUInteger length,
+                                  NSUInteger *ewramLength, uint64_t *iwramOffset, NSUInteger *iwramLength, NSUInteger *iwramSkip)
+{
+	uint64_t end = offset + length;
+	*ewramLength = offset < SIZE_WORKING_RAM ? (NSUInteger)(MIN(end, SIZE_WORKING_RAM) - offset) : 0;
+
+	uint64_t iwramStart = MAX(offset, (uint64_t)SIZE_WORKING_RAM);
+	uint64_t iwramEnd = MIN(end, (uint64_t)SIZE_WORKING_RAM + SIZE_WORKING_IRAM);
+	*iwramOffset = iwramStart - SIZE_WORKING_RAM;
+	*iwramLength = iwramStart < iwramEnd ? (NSUInteger)(iwramEnd - iwramStart) : 0;
+	*iwramSkip = (NSUInteger)(iwramStart - offset);
 }
 
 - (BOOL)mGBAHasLiveMemory
@@ -490,13 +530,16 @@ static BOOL mGBALiveMemoryArea(struct mCore *core, NSString *area, uint8_t **dat
 - (NSArray<NSString *> *)liveMemoryAreaNames
 {
 	if (![self mGBAHasLiveMemory]) return @[];
-	return @[@"ROM", @"EWRAM", @"IWRAM", mGBALiveMemorySystemBus];
+	return @[@"ROM", @"EWRAM", @"IWRAM", mGBALiveMemoryCombinedWRAM, @"BIOS", @"PALRAM", @"VRAM", @"OAM", @"SRAM",
+	         mGBALiveMemorySystemBus];
 }
 
 - (NSUInteger)sizeOfLiveMemoryArea:(NSString *)area
 {
 	if (![self mGBAHasLiveMemory]) return 0;
 	if ([area isEqualToString:mGBALiveMemorySystemBus]) return mGBASystemBusSize;
+	if ([area isEqualToString:mGBALiveMemoryCombinedWRAM]) return SIZE_WORKING_RAM + SIZE_WORKING_IRAM;
+	if ([area isEqualToString:@"SRAM"]) return mGBASRAMAreaSize;
 
 	uint8_t *data = NULL;
 	size_t size = 0;
@@ -513,6 +556,15 @@ static BOOL mGBALiveMemoryArea(struct mCore *core, NSString *area, uint8_t **dat
 		// rawRead8 looks at memory without the side effects of a real bus read.
 		for (NSUInteger i = 0; i < length && offset + i < mGBASystemBusSize; i++)
 			buffer[i] = (uint8_t)core->rawRead8(core, (uint32_t)(offset + i), -1);
+		return YES;
+	}
+
+	if ([area isEqualToString:mGBALiveMemoryCombinedWRAM]) {
+		NSUInteger ewramLength, iwramLength, iwramSkip;
+		uint64_t iwramOffset;
+		mGBACombinedWRAMParts(offset, length, &ewramLength, &iwramOffset, &iwramLength, &iwramSkip);
+		if (ewramLength) [self readLiveMemoryArea:@"EWRAM" offset:offset length:ewramLength into:buffer];
+		if (iwramLength) [self readLiveMemoryArea:@"IWRAM" offset:iwramOffset length:iwramLength into:buffer + iwramSkip];
 		return YES;
 	}
 
@@ -535,11 +587,21 @@ static BOOL mGBALiveMemoryArea(struct mCore *core, NSString *area, uint8_t **dat
 		return YES;
 	}
 
+	if ([area isEqualToString:mGBALiveMemoryCombinedWRAM]) {
+		NSUInteger ewramLength, iwramLength, iwramSkip;
+		uint64_t iwramOffset;
+		mGBACombinedWRAMParts(offset, length, &ewramLength, &iwramOffset, &iwramLength, &iwramSkip);
+		if (ewramLength) [self writeLiveMemoryArea:@"EWRAM" offset:offset bytes:bytes length:ewramLength];
+		if (iwramLength) [self writeLiveMemoryArea:@"IWRAM" offset:iwramOffset bytes:bytes + iwramSkip length:iwramLength];
+		return YES;
+	}
+
 	uint8_t *data = NULL;
 	size_t size = 0;
 	uint32_t base = 0;
 	if (!mGBALiveMemoryArea(core, area, &data, &size, &base)) return NO;
-	if (offset >= size) return YES;
+	// The BIOS may be mGBA's built-in copy, which is constant data.
+	if ([area isEqualToString:@"BIOS"] || offset >= size) return YES;
 
 	NSUInteger count = MIN(length, size - offset);
 	if ([area isEqualToString:@"ROM"]) {
