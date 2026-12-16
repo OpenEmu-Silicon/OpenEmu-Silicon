@@ -478,21 +478,27 @@ static void MupenAudioLenChanged()
 {
     GET_CURRENT_OR_RETURN();
 
-    int LenReg = *AudioInfo.AI_LEN_REG;
-    uint8_t *ptr = (uint8_t*)(AudioInfo.RDRAM + (*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF));
+    // The samples live in the game's own memory (RDRAM). Copy them out and swap the
+    // channels in the copy, as upstream mupen64plus-audio-sdl does. Swapping them in
+    // place rewrote the game's audio buffer behind its back, which games that read
+    // or mix into that buffer again (Rare's, for example) can notice.
+    static uint8_t swapped[0x40000]; // AI_LEN is 18 bits, so at most 256 KB
+    uint32_t LenReg = *AudioInfo.AI_LEN_REG;
+    if (LenReg > sizeof(swapped))
+        LenReg = sizeof(swapped);
+    LenReg &= ~3u;
+    const uint8_t *ptr = (const uint8_t*)(AudioInfo.RDRAM + (*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF));
 
     // Swap channels
     for (uint32_t i = 0; i < LenReg; i += 4)
     {
-        ptr[i] ^= ptr[i + 2];
-        ptr[i + 2] ^= ptr[i];
-        ptr[i] ^= ptr[i + 2];
-        ptr[i + 1] ^= ptr[i + 3];
-        ptr[i + 3] ^= ptr[i + 1];
-        ptr[i + 1] ^= ptr[i + 3];
+        swapped[i]     = ptr[i + 2];
+        swapped[i + 1] = ptr[i + 3];
+        swapped[i + 2] = ptr[i];
+        swapped[i + 3] = ptr[i + 1];
     }
 
-    [[current ringBufferAtIndex:0] write:ptr maxLength:LenReg];
+    [[current ringBufferAtIndex:0] write:swapped maxLength:LenReg];
 }
 
 static int MupenOpenAudio(AUDIO_INFO info)
