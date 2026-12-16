@@ -197,6 +197,82 @@ enum BIOSFile {
             }
         }
         
+        if isPS2BIOSImage(at: url) {
+            return importPS2BIOS(at: url, withMD5: md5)
+        }
+        
         return false
+    }
+    
+    // MARK: - PlayStation 2
+    
+    /// There are dozens of regional PS2 BIOS versions and the PS2 core lists none of them by MD5, so a
+    /// dropped PS2 BIOS was not recognised, fell through to system detection and was imported as an
+    /// Arcade game (#866). Recognise it by content instead, with the same rule the PS2 core uses when it
+    /// picks a BIOS from the BIOS folder (PCSX2/OEPS2BIOSSelection.m): a file of 1 to 8 MB with a ROMDIR
+    /// table that starts at a "RESET" entry and lists a "ROMVER" entry.
+    static func isPS2BIOSImage(at url: URL) -> Bool {
+        guard
+            let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+            size >= 1024 * 1024, size <= 8 * 1024 * 1024,
+            let data = try? Data(contentsOf: url, options: .mappedIfSafe)
+        else { return false }
+        return hasPS2RomdirWithROMVER(data)
+    }
+    
+    /// The ROMDIR table is made of 16-byte entries (a 10-byte name, then a u16 and a u32) and ends at an
+    /// entry whose name is empty. Same check as `HasPS2RomdirWithROMVER` in PCSX2/OEPS2BIOSSelection.m.
+    static func hasPS2RomdirWithROMVER(_ data: Data) -> Bool {
+        let reset: [UInt8] = Array("RESET".utf8) + [UInt8](repeating: 0, count: 5)
+        let romver: [UInt8] = Array("ROMVER".utf8) + [UInt8](repeating: 0, count: 4)
+        return data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Bool in
+            let length = raw.count
+            func name(_ expected: [UInt8], isAt offset: Int) -> Bool {
+                for i in 0..<10 where raw[offset + i] != expected[i] {
+                    return false
+                }
+                return true
+            }
+            var offset = 0
+            while offset + 16 <= length {
+                if name(reset, isAt: offset) {
+                    var entry = offset
+                    while entry + 16 <= length && raw[entry] != 0 {
+                        if name(romver, isAt: entry) {
+                            return true
+                        }
+                        entry += 16
+                    }
+                    return false
+                }
+                offset += 16
+            }
+            return false
+        }
+    }
+    
+    /// Copies a PS2 BIOS into the BIOS folder under its own name. The PS2 core only looks at `.bin`
+    /// files there, so a dump with another extension gets `.bin` added.
+    private static func importPS2BIOS(at url: URL, withMD5 md5: String) -> Bool {
+        let fileManager = FileManager.default
+        var fileName = url.lastPathComponent
+        if url.pathExtension.caseInsensitiveCompare("bin") != .orderedSame {
+            fileName += ".bin"
+        }
+        let destinationURL = biosFolderURL.appendingPathComponent(fileName, isDirectory: false)
+        
+        do {
+            try fileManager.createDirectory(at: biosFolderURL, withIntermediateDirectories: true)
+            if !fileManager.fileExists(atPath: destinationURL.path) {
+                try fileManager.copyItem(at: url, to: destinationURL)
+            }
+        } catch {
+            DLog("Could not copy PS2 BIOS file \(url) to \(destinationURL)")
+            DLog("\(error)")
+            return false
+        }
+        
+        NotificationCenter.default.post(Notification(name: .didImportBIOSFile, userInfo: ["Name": fileName, "MD5": md5]))
+        return true
     }
 }

@@ -174,3 +174,49 @@ class MultiDiscM3UTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("Game.m3u").path))
     }
 }
+
+/// A dropped PS2 BIOS must be recognised by content (#866), with the same rule the PS2 core uses.
+final class PS2BIOSRecognitionTests: XCTestCase {
+    /// 4 MB of zeros with a ROMDIR table at 0x2700: RESET, ROMDIR, then ROMVER if asked.
+    private func fakeBIOS(size: Int = 4 * 1024 * 1024, withROMVER: Bool = true) -> Data {
+        var data = Data(count: size)
+        func put(_ name: String, at offset: Int) {
+            let bytes = Array(name.utf8)
+            data.replaceSubrange(offset..<offset + bytes.count, with: bytes)
+        }
+        let table = 0x2700
+        put("RESET", at: table)
+        put("ROMDIR", at: table + 16)
+        if withROMVER {
+            put("ROMVER", at: table + 32)
+        }
+        return data
+    }
+
+    private func write(_ data: Data, named name: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + name)
+        try data.write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testLongNamedPS2BIOSIsRecognised() throws {
+        let url = try write(fakeBIOS(), named: "SCPH-39001_BIOS_V7_USA_160.bin")
+        XCTAssertTrue(BIOSFile.isPS2BIOSImage(at: url))
+    }
+
+    func testTableWithoutROMVERIsNotAPS2BIOS() throws {
+        let url = try write(fakeBIOS(withROMVER: false), named: "other.bin")
+        XCTAssertFalse(BIOSFile.isPS2BIOSImage(at: url))
+    }
+
+    func testSmallFileIsNotAPS2BIOS() throws {
+        let url = try write(fakeBIOS(size: 512 * 1024), named: "scph1001.bin")
+        XCTAssertFalse(BIOSFile.isPS2BIOSImage(at: url))
+    }
+
+    func testEmptyFileOfPS2SizeIsNotAPS2BIOS() throws {
+        let url = try write(Data(count: 4 * 1024 * 1024), named: "game.bin")
+        XCTAssertFalse(BIOSFile.isPS2BIOSImage(at: url))
+    }
+}
