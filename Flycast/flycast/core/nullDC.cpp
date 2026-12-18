@@ -161,10 +161,15 @@ bool dc_savestateAllowed() {
 			&& !settings.naomi.multiboard && !MapleLink::StorageEnabled();
 }
 
-void dc_savestate(int index, const u8 *pngData, u32 pngSize)
+bool dc_savestate(int index, const u8 *pngData, u32 pngSize, std::string *error)
 {
+	auto failed = [error](const std::string& reason) {
+		if (error != nullptr)
+			*error = reason;
+		return false;
+	};
 	if (!dc_savestateAllowed())
-		return;
+		return failed("save states aren't allowed for this game or mode");
 
 	lastStateFile.clear();
 
@@ -176,7 +181,7 @@ void dc_savestate(int index, const u8 *pngData, u32 pngSize)
 	{
 		WARN_LOG(SAVESTATE, "Failed to save state - could not malloc %d bytes", (int)ser.size());
 		os_notify(i18n::T("Save state failed - memory full"), 5000);
-    	return;
+		return failed("out of memory");
 	}
 
 	ser = Serializer(data, ser.size());
@@ -189,7 +194,7 @@ void dc_savestate(int index, const u8 *pngData, u32 pngSize)
 		WARN_LOG(SAVESTATE, "Failed to save state - could not open %s for writing", filename.c_str());
 		os_notify(i18n::T("Cannot open save file"), 5000);
 		free(data);
-    	return;
+		return failed("could not open " + filename + " for writing");
 	}
 
 	RZipFile zipFile;
@@ -216,7 +221,7 @@ void dc_savestate(int index, const u8 *pngData, u32 pngSize)
 	free(data);
 	NOTICE_LOG(SAVESTATE, "Saved state to %s size %d", filename.c_str(), (int)ser.size());
 	os_notify(i18n::T("State saved"), 2000);
-	return;
+	return true;
 
 fail:
 	WARN_LOG(SAVESTATE, "Failed to save state - error writing %s", filename.c_str());
@@ -227,12 +232,18 @@ fail:
 		std::fclose(f);
 	free(data);
 	// delete failed savestate?
+	return failed("error writing " + filename);
 }
 
-void dc_loadstate(int index)
+bool dc_loadstate(int index, std::string *error)
 {
+	auto failed = [error](const std::string& reason) {
+		if (error != nullptr)
+			*error = reason;
+		return false;
+	};
 	if (!dc_savestateAllowed() || settings.raHardcoreMode)
-		return;
+		return failed("save states aren't allowed for this game or mode");
 	u32 total_size = 0;
 
 	std::string filename = hostfs::getSavestatePath(index, false);
@@ -241,7 +252,7 @@ void dc_loadstate(int index)
 	{
 		WARN_LOG(SAVESTATE, "Failed to load state - could not open %s for reading", filename.c_str());
 		os_notify(i18n::T("Save state not found"), 2000);
-		return;
+		return failed("could not open " + filename + " for reading");
 	}
 	SavestateHeader header;
 	if (std::fread(&header, sizeof(header), 1, f) == 1)
@@ -285,7 +296,7 @@ void dc_loadstate(int index)
 			std::fclose(f);
 		else
 			zipFile.Close();
-		return;
+		return failed("out of memory");
 	}
 
 	size_t read_size;
@@ -304,9 +315,10 @@ void dc_loadstate(int index)
 		WARN_LOG(SAVESTATE, "Failed to load state - I/O error");
 		os_notify(i18n::T("Failed to load state"), 5000, i18n::T("I/O error"));
 		free(data);
-		return;
+		return failed("I/O error: read " + std::to_string(read_size) + " of " + std::to_string(total_size) + " bytes");
 	}
 
+	bool loaded = false;
 	try {
 		Deserializer deser(data, total_size);
 		emu.loadstate(deser);
@@ -314,12 +326,15 @@ void dc_loadstate(int index)
 		if (deser.size() != total_size)
 			// Note: this isn't true for RA savestates
 			WARN_LOG(SAVESTATE, "Savestate size %d but only %d bytes used", total_size, (int)deser.size());
+		loaded = true;
 	} catch (const Deserializer::Exception& e) {
 		ERROR_LOG(SAVESTATE, "%s", e.what());
 		os_notify(i18n::T("Failed to load state"), 5000, e.what());
+		failed(e.what());
 	}
 
 	free(data);
+	return loaded;
 }
 
 time_t dc_getStateCreationDate(int index)
