@@ -31,6 +31,7 @@
 #import <OpenEmuBase/OERingBuffer.h>
 #import <OpenEmuBase/OEGameCore.h>
 #import <OpenEmuBase/OEMemoryRegionDescriptor.h>
+#import <os/log.h>
 
 #include "emulator.h"
 #include "types.h"
@@ -550,44 +551,137 @@ static uint32_t flycast_rc_read_memory(uint32_t address, uint8_t *buffer,
 
 #pragma mark - Save States
 
+// Save state events, in Console.app or `log stream --predicate 'subsystem == "org.openemu.Flycast"'`.
+static os_log_t FlycastStateLog(void)
+{
+    static os_log_t log;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ log = os_log_create("org.openemu.Flycast", "savestate"); });
+    return log;
+}
+
+static NSError *FlycastStateError(NSInteger code, NSString *reason)
+{
+    return [NSError errorWithDomain:OEGameCoreErrorDomain code:code userInfo:@{NSLocalizedDescriptionKey: reason}];
+}
+
+static unsigned long long FlycastFileSize(NSString *path)
+{
+    return [[[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil] fileSize];
+}
+
+// Both run on the game thread between frames (OpenEmu sends them through -[OEGameCore performBlock:]),
+// the thread -executeFrame and -swapDiscIfRequested run on. The SH4 runs on a thread of its own
+// ("Flycast-emu"), so the emulator is stopped around a save or load, as Flycast's own menu does:
+// loading under a running SH4 resets the JIT's block cache while it is executing those blocks
+// (crashes in rdv_LinkBlock / bm_AddBlock), and saving under it snapshots memory mid-change.
+// It is started again only if it was running (OpenEmu also saves the auto save while closing).
+
 - (void)saveStateToFileAtPath:(NSString *)fileName completionHandler:(void (^)(BOOL, NSError *))block
 {
-    if (!_isInitialized) { block(NO, nil); return; }
-
-    @try {
-        dc_savestate(0);
-        std::string srcPath = hostfs::getSavestatePath(0, false);
-        NSString *src = [NSString stringWithUTF8String:srcPath.c_str()];
-        NSError *err = nil;
-        [[NSFileManager defaultManager] removeItemAtPath:fileName error:nil];
-        [[NSFileManager defaultManager] copyItemAtPath:src toPath:fileName error:&err];
-        block(err == nil, err);
-    } @catch (NSException *e) {
-        NSError *error = [NSError errorWithDomain:OEGameCoreErrorDomain
-                                             code:OEGameCoreCouldNotSaveStateError
-                                         userInfo:@{NSLocalizedDescriptionKey: e.reason ?: @"Failed to save state"}];
-        block(NO, error);
+    os_log_t log = FlycastStateLog();
+    if (!_isInitialized) {
+        os_log_error(log, "Save refused, the game has not started: %{public}@", fileName);
+        block(NO, FlycastStateError(OEGameCoreCouldNotSaveStateError, @"The game has not started yet."));
+        return;
     }
+
+    const CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
+    const bool wasRunning = emu.running();
+    os_log_info(log, "Saving state to %{public}@ (emulator %{public}s)", fileName, wasRunning ? "running, stopping it" : "stopped");
+
+    // Flycast writes its own file, then it is copied into OpenEmu's state. That file is removed
+    // first so a failed save can never hand OpenEmu an older state under the new name.
+    NSString *flycastFile = [NSString stringWithUTF8String:hostfs::getSavestatePath(0, true).c_str()];
+    [[NSFileManager defaultManager] removeItemAtPath:flycastFile error:nil];
+
+    bool saved = false;
+    std::string failure;
+    try {
+        if (wasRunning) emu.stop();
+        saved = dc_savestate(0, nullptr, 0, &failure);
+    } catch (const std::exception &e) {
+        failure = e.what();
+    }
+    if (wasRunning) {
+        try { emu.start(); }
+        catch (const std::exception &e) { os_log_error(log, "Could not restart the emulator after saving: %{public}s", e.what()); }
+    }
+
+    if (!saved) {
+        os_log_error(log, "Save failed: %{public}s", failure.c_str());
+        block(NO, FlycastStateError(OEGameCoreCouldNotSaveStateError,
+                                    [NSString stringWithFormat:@"Could not save the state: %s", failure.c_str()]));
+        return;
+    }
+
+    // Copied beside the target and then swapped in, so a failed copy keeps the state that was there.
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *partial = [fileName stringByAppendingString:@".partial"];
+    [files removeItemAtPath:partial error:nil];
+    NSError *err = nil;
+    BOOL ok = [files copyItemAtPath:flycastFile toPath:partial error:&err];
+    if (ok) {
+        if ([files fileExistsAtPath:fileName])
+            ok = [files replaceItemAtURL:[NSURL fileURLWithPath:fileName] withItemAtURL:[NSURL fileURLWithPath:partial]
+                          backupItemName:nil options:0 resultingItemURL:nil error:&err];
+        else
+            ok = [files moveItemAtPath:partial toPath:fileName error:&err];
+    }
+    if (!ok) {
+        [files removeItemAtPath:partial error:nil];
+        os_log_error(log, "Save failed copying %{public}@ to %{public}@: %{public}@", flycastFile, fileName, err.localizedDescription);
+        block(NO, err);
+        return;
+    }
+    os_log_info(log, "Saved state: %llu bytes in %.0f ms", FlycastFileSize(fileName), (CFAbsoluteTimeGetCurrent() - started) * 1000);
+    block(YES, nil);
 }
 
 - (void)loadStateFromFileAtPath:(NSString *)fileName completionHandler:(void (^)(BOOL, NSError *))block
 {
-    if (!_isInitialized) { block(NO, nil); return; }
-
-    @try {
-        std::string dstPath = hostfs::getSavestatePath(0, true);
-        NSString *dst = [NSString stringWithUTF8String:dstPath.c_str()];
-        NSError *err = nil;
-        [[NSFileManager defaultManager] removeItemAtPath:dst error:nil];
-        [[NSFileManager defaultManager] copyItemAtPath:fileName toPath:dst error:&err];
-        if (!err) dc_loadstate(0);
-        block(err == nil, err);
-    } @catch (NSException *e) {
-        NSError *error = [NSError errorWithDomain:OEGameCoreErrorDomain
-                                             code:OEGameCoreCouldNotLoadStateError
-                                         userInfo:@{NSLocalizedDescriptionKey: e.reason ?: @"Failed to load state"}];
-        block(NO, error);
+    os_log_t log = FlycastStateLog();
+    if (!_isInitialized) {
+        os_log_error(log, "Load refused, the game has not started: %{public}@", fileName);
+        block(NO, FlycastStateError(OEGameCoreCouldNotLoadStateError, @"The game has not started yet."));
+        return;
     }
+
+    const CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
+    const bool wasRunning = emu.running();
+    os_log_info(log, "Loading state from %{public}@ (%llu bytes, emulator %{public}s)", fileName, FlycastFileSize(fileName),
+                wasRunning ? "running, stopping it" : "stopped");
+
+    NSString *flycastFile = [NSString stringWithUTF8String:hostfs::getSavestatePath(0, true).c_str()];
+    NSError *err = nil;
+    [[NSFileManager defaultManager] removeItemAtPath:flycastFile error:nil];
+    if (![[NSFileManager defaultManager] copyItemAtPath:fileName toPath:flycastFile error:&err]) {
+        os_log_error(log, "Load failed copying %{public}@ to %{public}@: %{public}@", fileName, flycastFile, err.localizedDescription);
+        block(NO, err);
+        return;
+    }
+
+    bool loaded = false;
+    std::string failure;
+    try {
+        if (wasRunning) emu.stop();
+        loaded = dc_loadstate(0, &failure);
+    } catch (const std::exception &e) {
+        failure = e.what();
+    }
+    if (wasRunning) {
+        try { emu.start(); }
+        catch (const std::exception &e) { os_log_error(log, "Could not restart the emulator after loading: %{public}s", e.what()); }
+    }
+
+    if (!loaded) {
+        os_log_error(log, "Load failed: %{public}s", failure.c_str());
+        block(NO, FlycastStateError(OEGameCoreCouldNotLoadStateError,
+                                    [NSString stringWithFormat:@"Could not load the state: %s", failure.c_str()]));
+        return;
+    }
+    os_log_info(log, "Loaded state in %.0f ms", (CFAbsoluteTimeGetCurrent() - started) * 1000);
+    block(YES, nil);
 }
 
 #pragma mark - Input
