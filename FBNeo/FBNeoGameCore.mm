@@ -431,6 +431,64 @@ static_assert((int)OEArcadeButtonService == (int)FBHeadlessButtonService &&
     [self setState:NO ofButton:button forPlayer:player];
 }
 
+#pragma mark - DIP switches
+
+// DIP switches travel as display-mode groups marked OEGameCoreDisplayModeDIPSwitchKey,
+// which OpenEmu shows under "DIP Switches" in the game menu. Option names repeat
+// across groups ("On", "Off"), so each mode name is a unique "<prefix><group>:<option>"
+// id and the visible text goes in the title. FBNeo keeps the settings in the game's
+// .ini, so OpenEmu must not store them as per-core preferences.
+static NSString *const kDIPModePrefix = @"FBNeo DIP ";
+
+- (NSArray<NSDictionary<NSString *, id> *> *)displayModes
+{
+    int groupCount = FBHeadlessGetDipGroupCount();
+    if (groupCount <= 0) {
+        return nil;
+    }
+
+    NSMutableArray *groups = [NSMutableArray arrayWithCapacity:groupCount];
+    for (int g = 0; g < groupCount; g++) {
+        const char *groupName = FBHeadlessGetDipGroupName(g);
+        int optionCount = FBHeadlessGetDipOptionCount(g);
+        int selected = FBHeadlessGetDipSelectedOption(g);
+        NSString *prefKey = [NSString stringWithFormat:@"%@%d", kDIPModePrefix, g];
+
+        NSMutableArray *options = [NSMutableArray arrayWithCapacity:optionCount];
+        for (int o = 0; o < optionCount; o++) {
+            const char *optionName = FBHeadlessGetDipOptionName(g, o);
+            [options addObject:@{
+                OEGameCoreDisplayModeNameKey: [NSString stringWithFormat:@"%@%d:%d", kDIPModePrefix, g, o],
+                OEGameCoreDisplayModeTitleKey: @(optionName ?: ""),
+                OEGameCoreDisplayModePrefKeyNameKey: prefKey,
+                OEGameCoreDisplayModeStateKey: @(o == selected),
+                OEGameCoreDisplayModeManualOnlyKey: @YES,
+                OEGameCoreDisplayModeDisallowPrefSaveKey: @YES,
+            }];
+        }
+        [groups addObject:@{
+            OEGameCoreDisplayModeGroupNameKey: @(groupName ?: ""),
+            OEGameCoreDisplayModeGroupItemsKey: options,
+            OEGameCoreDisplayModeDIPSwitchKey: @YES,
+        }];
+    }
+    return groups;
+}
+
+- (void)changeDisplayWithMode:(NSString *)displayMode
+{
+    if (![displayMode hasPrefix:kDIPModePrefix]) {
+        return;
+    }
+    NSArray<NSString *> *parts = [[displayMode substringFromIndex:kDIPModePrefix.length] componentsSeparatedByString:@":"];
+    if (parts.count != 2) {
+        return;
+    }
+    if (FBHeadlessSetDipOption(parts[0].intValue, parts[1].intValue) != 0) {
+        os_log_error(OE_CORE_LOG, "could not apply DIP switch %{public}@", displayMode);
+    }
+}
+
 #pragma mark - Cheats
 
 // Cheats operate on the same flat RAM map as achievements/search, so a value found

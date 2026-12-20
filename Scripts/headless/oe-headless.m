@@ -5,7 +5,7 @@
 //   oe-headless --core <X.oecoreplugin> --rom <file> --frames N [--input FRAME:SELECTOR:INT ...]
 //               [--hash-at FRAME ...] [--save-state-at FRAME] [--load-state-at FRAME] [--audio]
 //               [--search-byte FRAME:HEXVALUE ...] [--cheat-at FRAME:CODE ...] [--reset-at FRAME ...]
-//               [--display-mode-at FRAME:NAME ...]
+//               [--display-mode-at FRAME:NAME ...] [--list-display-modes-at FRAME ...]
 //               [--buffer-once] [--save-file-at FRAME:PATH ...] [--load-file-at FRAME:PATH ...]
 //
 // --buffer-once asks the core for its video buffer only before the first frame, the way Release builds
@@ -20,6 +20,8 @@
 //   state-loaded
 //   cheat-set <code>
 //   reset
+//   display-mode-option <group> | <title> | <name> | selected=0|1   (for --list-display-modes-at: every
+//                                           option the core reports, after that frame's other events)
 //   file-saved ok|failed exists=yes|no [<error>]   (for --save-file-at: what the core reported, and
 //                                                   whether the file is really there afterwards)
 //   file-loaded ok|failed [<error>]                 (for --load-file-at)
@@ -165,6 +167,7 @@ int main(int argc, char **argv)
         NSMutableDictionary<NSNumber *, NSMutableArray<NSString *> *> *cheatsAt = [NSMutableDictionary dictionary];
         NSMutableDictionary<NSNumber *, NSMutableArray<NSString *> *> *displayModeAt = [NSMutableDictionary dictionary];
         NSMutableSet<NSNumber *> *resetAt = [NSMutableSet set];
+        NSMutableSet<NSNumber *> *listModesAt = [NSMutableSet set];
         NSMutableDictionary<NSNumber *, NSString *> *saveFileAt = [NSMutableDictionary dictionary];
         NSMutableDictionary<NSNumber *, NSString *> *loadFileAt = [NSMutableDictionary dictionary];
         BOOL bufferOnce = NO;
@@ -197,6 +200,7 @@ int main(int argc, char **argv)
                 [displayModeAt[frame] addObject:[next substringFromIndex:colon.location + 1]];
                 i++;
             }
+            else if ([arg isEqual:@"--list-display-modes-at"] && next) { [listModesAt addObject:@(next.integerValue)]; i++; }
             else if ([arg isEqual:@"--cheat-at"] && next) {
                 NSRange colon = [next rangeOfString:@":"];
                 if (colon.location == NSNotFound) return Fail(@"--cheat-at wants FRAME:CODE");
@@ -305,6 +309,18 @@ int main(int argc, char **argv)
             if ([resetAt containsObject:@(frame)]) {
                 [core resetEmulation];
                 printf("reset\n");
+            }
+            if ([listModesAt containsObject:@(frame)]) {
+                for (NSDictionary *entry in core.displayModes ?: @[]) {
+                    NSString *group = entry[OEGameCoreDisplayModeGroupNameKey] ?: @"";
+                    NSArray *items = entry[OEGameCoreDisplayModeGroupItemsKey] ?: @[entry];
+                    for (NSDictionary *option in items) {
+                        NSString *name = option[OEGameCoreDisplayModeNameKey] ?: @"";
+                        NSString *title = option[OEGameCoreDisplayModeTitleKey] ?: name;
+                        printf("display-mode-option %s | %s | %s | selected=%d\n", group.UTF8String, title.UTF8String,
+                               name.UTF8String, [option[OEGameCoreDisplayModeStateKey] boolValue] ? 1 : 0);
+                    }
+                }
             }
             if (saveFileAt[@(frame)] || loadFileAt[@(frame)]) {
                 BOOL saving = saveFileAt[@(frame)] != nil;
