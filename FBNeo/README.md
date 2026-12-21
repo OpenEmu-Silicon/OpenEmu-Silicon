@@ -22,15 +22,17 @@ full license ships verbatim in [`LICENSE`](LICENSE).
 
 ## Source dependency
 
-The FBNeo source is not committed here (too large). It is pulled from the
-`OpenEmu-Silicon/fbneo` fork at the revision pinned in `deps-fbneo-revision.txt`:
+The FBNeo source is not committed here (too large). It is pulled from upstream
+[`finalburnneo/FBNeo`](https://github.com/finalburnneo/FBNeo) at the revision
+pinned in `deps-fbneo-revision.txt`:
 
 ```sh
 ./Scripts/prepare-fbneo-core.sh
 ```
 
 This checks out the pinned revision into `FBNeo/deps/fbneo` (gitignored). The
-headless frontend lives in the fork under `src/burner/headless/`.
+headless frontend lives upstream under `src/burner/headless/`; changes to it go
+to FBNeo as pull requests, then the pin is bumped here.
 
 ## Build
 
