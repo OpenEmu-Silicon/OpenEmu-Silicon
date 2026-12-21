@@ -339,6 +339,14 @@ final class GameControlsBar: NSWindow {
         var item = NSMenuItem(title: NSLocalizedString("Edit Game Controls…", comment: ""), action: #selector(OEGameDocument.editControls(_:)), keyEquivalent: "")
         menu.addItem(item)
 
+        // arcade DIP switches (difficulty, lives...)
+        if let dipSwitchesMenu = dipSwitchesMenu {
+            item = NSMenuItem()
+            item.title = NSLocalizedString("DIP Switches", comment: "Arcade cabinet settings menu item title")
+            item.submenu = dipSwitchesMenu
+            menu.addItem(item)
+        }
+
         item = NSMenuItem(title: NSLocalizedString("Achievements…", comment: "RetroAchievements menu item title"), action: #selector(OEGameDocument.showRetroAchievements(_:)), keyEquivalent: "")
         menu.addItem(item)
         
@@ -381,7 +389,7 @@ final class GameControlsBar: NSWindow {
         
         // display mode
         if gameViewController.supportsDisplayModeChange,
-           !gameViewController.document.displayModes.isEmpty {
+           !displayModesExcludingDIPSwitches.isEmpty {
             item = NSMenuItem()
             item.title = NSLocalizedString("Select Display Mode", comment: "")
             item.submenu = displayModesMenu
@@ -642,6 +650,46 @@ final class GameControlsBar: NSWindow {
         return menu
     }
     
+    private static func isDIPSwitchGroup(_ modeDict: [String : Any]) -> Bool {
+        modeDict[OEGameCoreDisplayModeDIPSwitchKey] as? Bool ?? false
+    }
+    
+    private var displayModesExcludingDIPSwitches: [[String : Any]] {
+        gameViewController.document.displayModes.filter { !Self.isDIPSwitchGroup($0) }
+    }
+    
+    /// One submenu per DIP switch group the core reports, or `nil` when it reports none.
+    var dipSwitchesMenu: NSMenu? {
+        let groups = gameViewController.document.displayModes.filter(Self.isDIPSwitchGroup)
+        if groups.isEmpty {
+            return nil
+        }
+        
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        
+        for group in groups {
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            
+            for option in group[OEGameCoreDisplayModeGroupItemsKey] as? [[String : Any]] ?? [] {
+                let title = option[OEGameCoreDisplayModeTitleKey] as? String ??
+                            option[OEGameCoreDisplayModeNameKey] as? String ?? ""
+                let item = NSMenuItem(title: title, action: #selector(OEGameDocument.changeDisplayMode(_:)), keyEquivalent: "")
+                item.representedObject = option
+                item.state = option[OEGameCoreDisplayModeStateKey] as? Bool ?? false ? .on : .off
+                submenu.addItem(item)
+            }
+            
+            let item = NSMenuItem()
+            item.title = group[OEGameCoreDisplayModeGroupNameKey] as? String ?? ""
+            item.submenu = submenu
+            menu.addItem(item)
+        }
+        
+        return menu
+    }
+    
     var displayModesMenu: NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -651,13 +699,14 @@ final class GameControlsBar: NSWindow {
         var enabled: Bool
         var indentationLevel: Int
         
-        for modeDict in gameViewController.document.displayModes {
+        for modeDict in displayModesExcludingDIPSwitches {
             if modeDict[OEGameCoreDisplayModeSeparatorItemKey] != nil {
                 menu.addItem(.separator())
                 continue
             }
             
-            mode             = modeDict[OEGameCoreDisplayModeNameKey] as? String ??
+            mode             = modeDict[OEGameCoreDisplayModeTitleKey] as? String ??
+                               modeDict[OEGameCoreDisplayModeNameKey] as? String ??
                                modeDict[OEGameCoreDisplayModeLabelKey] as? String ?? ""
             selected         = modeDict[OEGameCoreDisplayModeStateKey] as? Bool ?? false
             enabled          = modeDict[OEGameCoreDisplayModeLabelKey] != nil ? false : true
@@ -686,7 +735,8 @@ final class GameControlsBar: NSWindow {
                         continue
                     }
                     
-                    mode             = subModeDict[OEGameCoreDisplayModeNameKey] as? String ??
+                    mode             = subModeDict[OEGameCoreDisplayModeTitleKey] as? String ??
+                                       subModeDict[OEGameCoreDisplayModeNameKey] as? String ??
                                        subModeDict[OEGameCoreDisplayModeLabelKey] as? String ?? ""
                     selected         = subModeDict[OEGameCoreDisplayModeStateKey] as? Bool ?? false
                     enabled          = subModeDict[OEGameCoreDisplayModeLabelKey] != nil ? false : true

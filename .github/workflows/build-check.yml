@@ -259,7 +259,7 @@ jobs:
 
   build-fbneo:
     # FBNeo isn't a slot in the core matrix above: its deps/fbneo source isn't
-    # vendored (pulled from the OpenEmu-Silicon/fbneo fork at a pinned revision)
+    # vendored (pulled from upstream finalburnneo/FBNeo at a pinned revision)
     # and it builds the headless engine + plugin through its own script. Same
     # clone-and-build shape MAME needs. Only runs when FBNeo-relevant files change.
     name: Build FBNeo core
@@ -284,10 +284,10 @@ jobs:
           cp OpenEmu/ScreenScraperDevCredentials.template.swift OpenEmu/ScreenScraperDevCredentials.swift
           cp OpenEmu/CheatWorksSecrets.template.swift OpenEmu/CheatWorksSecrets.swift
 
-      - name: Build FBNeo (clone pinned fork, build dylib + plugin)
+      - name: Build FBNeo (clone pinned upstream revision, build dylib + plugin)
         run: |
           # build-fbneo-core.sh runs prepare-fbneo-core.sh (clones the pinned
-          # fork revision into FBNeo/deps/fbneo), builds fbneo_headless.dylib,
+          # upstream revision into FBNeo/deps/fbneo), builds fbneo_headless.dylib,
           # then OpenEmuBase + FBNeo.oecoreplugin (adhoc-signed, no identity needed).
           ./Scripts/build-fbneo-core.sh
 

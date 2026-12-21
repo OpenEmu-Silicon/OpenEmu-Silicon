@@ -41,12 +41,21 @@
  *  @warning Only one level of indentation is supported to disallow over-complicated
  *    menus. */
 #define OEGameCoreDisplayModeGroupItemsKey @"OEGameCoreDisplayModeGroupItemsKey"
+/** Groups only. @(YES) if the group is one of the game's DIP switches (arcade cabinet
+ *  settings such as difficulty or lives). The host lists these groups in a separate
+ *  "DIP Switches" menu instead of the Display Mode menu. Their entries should also set
+ *  OEGameCoreDisplayModeManualOnlyKey and OEGameCoreDisplayModeDisallowPrefSaveKey,
+ *  since the core keeps DIP settings per game. */
+#define OEGameCoreDisplayModeDIPSwitchKey @"OEGameCoreDisplayModeDIPSwitchKey"
 
 /* Binary (toggleable) and Mutually-Exclusive Display Modes */
 
 /** The NSString which will be shown in the Display Mode menu for this entry. This
  *  string must be unique to each display mode. */
 #define OEGameCoreDisplayModeNameKey @"OEGameCoreDisplayModeNameKey"
+/** Optional NSString shown in the menu instead of OEGameCoreDisplayModeNameKey, so the
+ *  name can stay a unique identifier when several entries share a visible title. */
+#define OEGameCoreDisplayModeTitleKey @"OEGameCoreDisplayModeTitleKey"
 /** Toggleable modes only. @(YES) if this mode is standalone and can be toggled.
  *  If @(NO) or unspecified, this item is part of a group of mutually-exclusive modes. */
 #define OEGameCoreDisplayModeAllowsToggleKey @"OEGameCoreDisplayModeAllowsToggleKey"
