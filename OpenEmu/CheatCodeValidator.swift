@@ -50,6 +50,11 @@ enum CheatCodeValidator {
         if systemIdentifier == OESystemIdentifierGameCube || systemIdentifier == OESystemIdentifierWii {
             return isActionReplayCodeGC(code)
         }
+        // PS2 (PCSX2): pnach `patch=` lines or raw 8-hex word pairs, one or more lines joined by
+        // newlines or '+'. Whitespace is structural inside a pair, so validate the raw lines.
+        if systemIdentifier == OESystemIdentifierPS2 {
+            return isPS2Code(code)
+        }
         let normalized = code.replacingOccurrences(of: " ", with: "")
         // NDS: each '+'-separated part must be a 16-hex AR line (already normalized by provider)
         if systemIdentifier == OESystemIdentifierNDS {
@@ -243,6 +248,57 @@ enum CheatCodeValidator {
         // Decrypted AR: even number of 8-hex-digit words (address/value pairs).
         guard tokens.count % 2 == 0 else { return false }
         return tokens.allSatisfy { $0.count == 8 && $0.allSatisfy(\.isHexDigit) }
+    }
+
+    /// PS2 code as the PCSX2 core reads it (see PCSX2/OEPS2CheatCode.m, which this must match).
+    /// Lines are separated by newlines or '+', and anything after `//` is a comment. Each line is
+    /// either a pnach `patch=place,cpu,address,type,value` line or pairs of 8-hex-digit words (raw,
+    /// decrypted CodeBreaker / Action Replay codes). Encrypted codes are not accepted: the core
+    /// has no decryptor. At least one line is required.
+    static func isPS2Code(_ code: String) -> Bool {
+        var lineCount = 0
+        for rawLine in code.split(whereSeparator: { $0 == "\n" || $0 == "\r" || $0 == "+" }) {
+            var line = Substring(rawLine)
+            if let comment = line.range(of: "//") {
+                line = line[..<comment.lowerBound]
+            }
+            line = Substring(line.trimmingCharacters(in: .whitespaces))
+            if line.isEmpty { continue }
+
+            if line.contains("=") {
+                guard isPnachPatchLine(String(line)) else { return false }
+            } else {
+                let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                guard !words.isEmpty, words.count % 2 == 0,
+                      words.allSatisfy({ $0.count == 8 && $0.allSatisfy(\.isHexDigit) })
+                else { return false }
+            }
+            lineCount += 1
+        }
+        return lineCount > 0
+    }
+
+    /// A pnach `patch=` line with the fields the engine's parser accepts.
+    private static func isPnachPatchLine(_ line: String) -> Bool {
+        let compact = line.filter { !$0.isWhitespace }
+        guard let equals = compact.firstIndex(of: "="),
+              compact[..<equals].lowercased() == "patch"
+        else { return false }
+        let fields = compact[compact.index(after: equals)...].split(separator: ",", omittingEmptySubsequences: false)
+        guard fields.count == 5,
+              ["0", "1", "2", "3"].contains(fields[0]),
+              ["EE", "IOP"].contains(fields[1].uppercased()),
+              (1...8).contains(fields[2].count), fields[2].allSatisfy(\.isHexDigit)
+        else { return false }
+
+        let type = fields[3].lowercased()
+        let value = fields[4]
+        guard !value.isEmpty, value.allSatisfy(\.isHexDigit) else { return false }
+        if type == "bytes" {
+            return value.count % 2 == 0
+        }
+        return ["byte", "short", "word", "double", "extended", "beshort", "beword", "bedouble"].contains(type)
+            && value.count <= 16
     }
 
     /// Raw address:value hex format. Accepts optional exact or max size constraints.

@@ -11,7 +11,9 @@
 
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <string>
+#include <vector>
 
 class INISettingsInterface;
 
@@ -71,6 +73,24 @@ namespace OEHost
 	/// governor), normal frame rates and speed, no cheats or cheat-like patches, no state loading
 	/// or frame advance. Safe to call from any thread, before or after StartCPUThread.
 	void SetHardcoreMode(bool enabled);
+
+	/// A cheat to apply: a group name unique within the list, and its pnach `patch=` lines.
+	struct Cheat
+	{
+		std::string name;
+		std::string pnach;
+	};
+
+	/// Replaces the cheats that are on. The engine reads cheats from a pnach file named for the
+	/// disc's serial, so they are written there and the engine reloads them on the CPU thread
+	/// once a disc with a serial is running (again after every game change). An empty list turns
+	/// cheats off. In hardcore mode the engine ignores them. Safe to call from any thread.
+	void SetCheats(std::vector<Cheat> cheats);
+
+	/// Copies the 32 MB of PS2 main RAM (EE RAM) for cheat search. The copy is made on the CPU
+	/// thread between frames, so it is one consistent moment of the game. Waits up to `timeout`;
+	/// returns null if no machine is running or the copy was not done in time.
+	std::shared_ptr<std::vector<u8>> CopyMainRAM(std::chrono::milliseconds timeout);
 
 	/// Copies PS2 memory for RetroAchievements, in its memory map: the 32 MB of main RAM,
 	/// then the 16 KB scratchpad directly above it. Returns the number of bytes copied, which

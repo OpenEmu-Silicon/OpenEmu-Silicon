@@ -1916,6 +1916,8 @@ final class OEGameDocument: NSDocument {
                 cheatType = OECheatTypeCWCheat
             case OESystemIdentifierGameCube, OESystemIdentifierWii:
                 cheatType = OECheatTypeActionReplay
+            case OESystemIdentifierPS2:
+                cheatType = OECheatTypeRaw
             default:
                 cheatType = OECheatTypeGameShark
             }
@@ -1988,6 +1990,12 @@ final class OEGameDocument: NSDocument {
                 placeholder: NSLocalizedString("Action Replay code (pairs of 8 hex chars), e.g. 003CC531 00000050. Paste the whole code; join lines with a newline or '+'.", comment: "Add Cheat dialog placeholder, GameCube/Wii"),
                 validationHint: NSLocalizedString("GameCube and Wii cheats use the Action Replay format: one or more pairs of 8 hex characters (address then value), or encrypted XXXX-XXXX-XXXXX lines. Enter the entire code — multi-line codes are supported; separate lines with a newline or '+'.", comment: "Add Cheat validation hint, GameCube/Wii"),
                 validator: { code in CheatCodeValidator.isActionReplayCodeGC(code) }
+            )
+        case OESystemIdentifierPS2:
+            return CheatFormat(
+                placeholder: NSLocalizedString("Raw code (pairs of 8 hex chars), e.g. 2032A4E4 00000063, or a pnach patch= line. Join lines with a newline or '+'.", comment: "Add Cheat dialog placeholder, PS2"),
+                validationHint: NSLocalizedString("PS2 cheats must be raw (decrypted) codes: pairs of 8 hex characters, address then value, e.g. 2032A4E4 00000063. PCSX2 pnach lines such as patch=1,EE,2032A4E4,extended,00000063 also work. Encrypted CodeBreaker, GameShark and Action Replay MAX codes are not supported.", comment: "Add Cheat validation hint, PS2"),
+                validator: { code in CheatCodeValidator.isPS2Code(code) }
             )
         case OESystemIdentifierSNES:
             return CheatFormat(
@@ -2155,6 +2163,8 @@ final class OEGameDocument: NSDocument {
             return ConvertedCheat(code: Self.convertToGameSharkDreamcast(code), type: OECheatTypeGameShark)
         case OESystemIdentifierGameCube, OESystemIdentifierWii:
             return ConvertedCheat(code: Self.convertToActionReplayGC(code), type: OECheatTypeActionReplay)
+        case OESystemIdentifierPS2:
+            return ConvertedCheat(code: Self.convertToPS2Raw(code), type: OECheatTypeRaw)
         case OESystemIdentifierIntellivision:
             return ConvertedCheat(code: Self.convertToIntellivision(code), type: OECheatTypeRaw)
         default:
@@ -2227,6 +2237,45 @@ final class OEGameDocument: NSDocument {
                 lines.append(line(type: 0x2, address: address, value: chunk))
             }
             return lines.joined(separator: " ")
+        }
+    }
+
+    // MARK: PS2 raw write (0/1/2AAAAAAA VVVVVVVV)
+
+    /// Converts a cheat-search hit into raw PS2 write codes, which the PCSX2 core applies as pnach
+    /// `extended` lines. The search region is EE RAM at address 0, the same address space the codes
+    /// use. The first digit is the write size (0 = 8-bit, 1 = 16-bit, 2 = 32-bit). PS2 memory is
+    /// little-endian, so a 3-byte value is a 16-bit write of its low bytes plus an 8-bit write of its
+    /// high byte two bytes on, leaving the next byte in memory alone.
+    private static func convertToPS2Raw(_ code: String) -> String {
+        guard let colonIdx = code.firstIndex(of: ":") else { return code }
+        let addressPart = String(code[code.startIndex..<colonIdx])
+        let valuePart = String(code[code.index(after: colonIdx)...])
+
+        let address = (UInt32(addressPart, radix: 16) ?? 0) & 0x0FFF_FFFF
+        let value = UInt64(valuePart, radix: 16) ?? 0
+        let byteCount = max(1, (valuePart.count + 1) / 2)
+
+        func line(size: UInt32, address: UInt32, value: UInt32) -> String {
+            String(format: "%01X%07X %08X", size, address & 0x0FFF_FFFF, value)
+        }
+
+        switch byteCount {
+        case 1:
+            return line(size: 0, address: address, value: UInt32(value & 0xFF))
+        case 2:
+            return line(size: 1, address: address, value: UInt32(value & 0xFFFF))
+        case 3:
+            return [line(size: 1, address: address, value: UInt32(value & 0xFFFF)),
+                    line(size: 0, address: address &+ 2, value: UInt32((value >> 16) & 0xFF))].joined(separator: "+")
+        case 4:
+            return line(size: 2, address: address, value: UInt32(value & 0xFFFF_FFFF))
+        default:
+            // Wider values: consecutive 32-bit writes, lowest word first (little-endian).
+            let chunkCount = (byteCount + 3) / 4
+            return (0..<chunkCount).map { i in
+                line(size: 2, address: address &+ UInt32(i * 4), value: UInt32((value >> (UInt64(i) * 32)) & 0xFFFF_FFFF))
+            }.joined(separator: "+")
         }
     }
 

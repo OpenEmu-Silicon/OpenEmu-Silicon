@@ -29,6 +29,7 @@
 #include "pcsx2/Input/InputManager.h"
 #include "pcsx2/MTGS.h"
 #include "pcsx2/MemoryTypes.h"
+#include "pcsx2/Patch.h"
 #include "pcsx2/PerformanceMetrics.h"
 #include "pcsx2/SIO/Pad/Pad.h"
 
@@ -72,6 +73,11 @@ static bool s_cpu_thread_exited = false;
 
 static std::function<void()> s_reset_callback;
 
+// Cheats from OpenEmu (OEHost::SetCheats). Guarded by s_cheats_lock; applied on the CPU thread.
+static std::mutex s_cheats_lock;
+static std::vector<OEHost::Cheat> s_cheats;
+static std::string s_cheats_folder;
+
 // A pause or resume that arrived while a reset was pending (VMState::Resetting), applied by
 // CPUThreadMain once the reset is done. CPU thread only.
 static std::optional<VMState> s_state_after_reset;
@@ -102,6 +108,11 @@ bool OEHost::Initialize(const Folders& folders, std::string* error)
 	EmuFolders::Settings = Path::Combine(EmuFolders::DataRoot, "inis");
 	FileSystem::EnsureDirectoryExists(EmuFolders::DataRoot.c_str(), false);
 	FileSystem::EnsureDirectoryExists(EmuFolders::Settings.c_str(), false);
+	s_cheats_folder = Path::Combine(EmuFolders::DataRoot, "cheats");
+	{
+		std::lock_guard<std::mutex> lock(s_cheats_lock);
+		s_cheats.clear();
+	}
 
 	const char* hw_check_error = nullptr;
 	if (!VMManager::PerformEarlyHardwareChecks(&hw_check_error))
@@ -158,7 +169,10 @@ bool OEHost::Initialize(const Folders& folders, std::string* error)
 		si.SetBoolValue("EmuCore/CPU/Recompiler", "EnableVU1", true);
 
 		si.SetBoolValue("EmuCore", "EnablePatches", true);
+		// Cheats come only from OpenEmu (OEHost::SetCheats), which turns them on while any are set.
 		si.SetBoolValue("EmuCore", "EnableCheats", false);
+		si.RemoveSection(Patch::CHEATS_CONFIG_SECTION);
+		si.SetStringValue("Folders", "Cheats", s_cheats_folder.c_str());
 		si.SetBoolValue("EmuCore", "EnablePerGameSettings", true);
 
 		// RetroAchievements runs through OpenEmu's own client (PCSX2GameCore), so the
@@ -637,6 +651,82 @@ u32 OEHost::ReadAchievementsMemory(u32 address, u8* buffer, u32 num_bytes)
 	return count;
 }
 
+// CPU thread. The engine finds cheats by the disc's serial ("<serial>_*.pnach" in the cheats
+// folder) and turns on the groups named in [Cheats] Enable, so write OpenEmu's cheats as one
+// file of named groups, list the names, and have the engine reload. The file name keeps clear of
+// the "<serial>_<CRC>.pnach" names the engine itself would use.
+static void ApplyCheats()
+{
+	if (!VMManager::HasValidVM())
+		return;
+	const std::string serial = VMManager::GetDiscSerial();
+	if (serial.empty())
+		return; // the BIOS menu, or a disc the engine could not identify
+
+	std::vector<OEHost::Cheat> cheats;
+	{
+		std::lock_guard<std::mutex> lock(s_cheats_lock);
+		cheats = s_cheats;
+	}
+
+	const std::string path = Path::Combine(s_cheats_folder, serial + "_OPENEMU.pnach");
+	std::vector<std::string> names;
+	if (cheats.empty())
+	{
+		if (FileSystem::FileExists(path.c_str()))
+			FileSystem::DeleteFilePath(path.c_str());
+	}
+	else
+	{
+		std::string pnach;
+		for (const OEHost::Cheat& cheat : cheats)
+		{
+			pnach += "[" + cheat.name + "]\n" + cheat.pnach + "\n";
+			names.push_back(cheat.name);
+		}
+		FileSystem::EnsureDirectoryExists(s_cheats_folder.c_str(), false);
+		if (!FileSystem::WriteStringToFile(path.c_str(), pnach))
+		{
+			Console.ErrorFmt("(OEHost) Could not write cheats to {}", path);
+			names.clear();
+		}
+	}
+
+	bool enable_changed;
+	{
+		auto lock = Host::GetSettingsLock();
+		const bool enable = !names.empty();
+		enable_changed = s_base_settings->GetBoolValue("EmuCore", "EnableCheats", false) != enable;
+		s_base_settings->SetBoolValue("EmuCore", "EnableCheats", enable);
+		s_base_settings->SetStringList(Patch::CHEATS_CONFIG_SECTION, Patch::PATCH_ENABLE_CONFIG_KEY, names);
+	}
+	if (enable_changed)
+		VMManager::ApplySettings();
+	VMManager::ReloadPatches(true, true, false, false);
+}
+
+void OEHost::SetCheats(std::vector<Cheat> cheats)
+{
+	{
+		std::lock_guard<std::mutex> lock(s_cheats_lock);
+		s_cheats = std::move(cheats);
+	}
+	// Dropped when no CPU thread runs; Host::OnGameChanged applies them once a disc is running.
+	Host::RunOnCPUThread(ApplyCheats, false);
+}
+
+std::shared_ptr<std::vector<u8>> OEHost::CopyMainRAM(std::chrono::milliseconds timeout)
+{
+	auto ram = std::make_shared<std::vector<u8>>();
+	const bool finished = RunOnCPUThreadAndWait([ram]() {
+		if (VMManager::HasValidVM() && eeMem)
+			ram->assign(eeMem->Main, eeMem->Main + Ps2MemSize::MainRam);
+	}, timeout);
+	if (!finished || ram->empty())
+		return nullptr;
+	return ram;
+}
+
 std::optional<WindowInfo> Host::AcquireRenderWindow(bool recreate_window)
 {
 	return BuildWindowInfo();
@@ -679,6 +769,10 @@ void Host::OnGameChanged(const std::string& title, const std::string& elf_overri
 {
 	if (!title.empty())
 		INFO_LOG("Game changed: {} (serial {}, CRC {:08X})", title, disc_serial, current_crc);
+	// The engine has just loaded the new game's patches; give it OpenEmu's cheats for this serial.
+	// Queued, because the engine is still in the middle of the game change.
+	if (!disc_serial.empty())
+		Host::RunOnCPUThread(ApplyCheats, false);
 }
 
 void Host::OnPerformanceMetricsUpdated()

@@ -50,9 +50,11 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <OpenEmuBase/OEAudioBuffer.h>
+#import <OpenEmuBase/OEMemoryRegionDescriptor.h>
 
 #import "OERetroAchievementsBridge.h"
 #include "OEChdHashCDReader.h"
+#import "OEPS2CheatCode.h"
 #include "OEPS2HashFileReader.h"
 #import "OEPS2BIOSSelection.h"
 #include <rc_consoles.h>
@@ -90,6 +92,8 @@ static uint32_t pcsx2_rc_read_memory(uint32_t address, uint8_t *buffer, uint32_t
 	NSArray<NSURL *> *_discURLs;        // the discs of an .m3u playlist; one entry for a single disc
 	NSView *_renderView;            // the engine attaches its Metal layer here
 	OERetroAchievementsBridge *_raBridge;
+	NSMutableArray<NSString *> *_cheatCodes;     // every code OpenEmu has sent, in order
+	NSMutableSet<NSString *> *_enabledCheatCodes;
 }
 
 - (BOOL)loadFileAtURL:(NSURL *)url error:(NSError **)error
@@ -700,6 +704,64 @@ static NSError *SaveStateError(NSString *message, NSURL *url)
 								  userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Could not load the state: %s", reason.c_str()],
 											 NSURLErrorKey: fileURL}]);
 	}
+}
+
+#pragma mark - Cheats
+
+// OpenEmu sends one cheat at a time; the engine wants the whole set. Keep every code OpenEmu has
+// sent, in the order it arrived, so a cheat keeps its group name while the game runs.
+- (void)setCheat:(NSString *)code setType:(NSString *)type setEnabled:(BOOL)enabled
+{
+	NSString *key = [code stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+	if (key.length == 0) {
+		return;
+	}
+	if (_cheatCodes == nil) {
+		_cheatCodes = [NSMutableArray array];
+		_enabledCheatCodes = [NSMutableSet set];
+	}
+	if (![_cheatCodes containsObject:key]) {
+		[_cheatCodes addObject:key];
+	}
+	if (enabled) {
+		[_enabledCheatCodes addObject:key];
+	} else {
+		[_enabledCheatCodes removeObject:key];
+	}
+
+	std::vector<OEHost::Cheat> cheats;
+	for (NSUInteger index = 0; index < _cheatCodes.count; index++) {
+		NSString *cheatCode = _cheatCodes[index];
+		if (![_enabledCheatCodes containsObject:cheatCode]) {
+			continue;
+		}
+		NSString *pnach = OEPS2PnachLinesForCheatCode(cheatCode);
+		if (pnach == nil) {
+			NSLog(@"[PCSX2] Ignoring a cheat in a format the engine does not read: %@", cheatCode);
+			continue;
+		}
+		cheats.push_back({"OpenEmu Cheat " + std::to_string(index + 1), pnach.UTF8String});
+	}
+	OEHost::SetCheats(std::move(cheats));
+}
+
+// Cheat search reads the 32 MB of EE main RAM, which starts at address 0 in the PS2's memory map,
+// the same address the raw codes' write commands use.
+- (NSArray<OEMemoryRegionDescriptor *> *)readableMemoryRegions
+{
+	if (!_engineStarted) {
+		return @[];
+	}
+	std::shared_ptr<std::vector<u8>> ram = OEHost::CopyMainRAM(std::chrono::seconds(2));
+	if (!ram) {
+		return @[];
+	}
+	NSData *data = [[NSData alloc] initWithBytesNoCopy:ram->data()
+												length:ram->size()
+										   deallocator:^(void *bytes, NSUInteger length) {
+		(void)ram; // keeps the buffer alive as long as the data
+	}];
+	return @[[OEMemoryRegionDescriptor descriptorWithName:@"EE RAM" address:0 addressBytes:4 data:data]];
 }
 
 @end
